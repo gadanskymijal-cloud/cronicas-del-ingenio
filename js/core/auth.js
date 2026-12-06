@@ -65,8 +65,14 @@
     }
 
     if (deliveryHint) {
-      if (delivery === 'local-demo' && demoCode) {
-        deliveryHint.textContent = `Modo sin servidor — tu código es: ${demoCode}`;
+      if (demoCode) {
+        deliveryHint.innerHTML = '';
+        const text = document.createTextNode('Modo demostración (sin correo real) — tu código es: ');
+        const codeBadge = document.createElement('strong');
+        codeBadge.className = 'inline-block ml-1 px-2 py-0.5 rounded bg-lab-amber/15 border border-lab-amber/50 text-lab-amber tracking-[0.2em] font-bold';
+        codeBadge.textContent = demoCode;
+        deliveryHint.appendChild(text);
+        deliveryHint.appendChild(codeBadge);
       } else {
         deliveryHint.textContent = 'Revisa tu bandeja de entrada (o carpeta de spam). El código expira en 10 minutos.';
       }
@@ -248,8 +254,14 @@
         feedback.classList.add('text-lab-emerald');
         feedback.textContent = '✓ Nuevo código de 6 dígitos enviado.';
       }
-      if (deliveryHint && res.delivery === 'local-demo' && res.demoCode) {
-        deliveryHint.textContent = `Modo demo sin servidor — tu nuevo código es: ${res.demoCode}`;
+      if (deliveryHint && res.demoCode) {
+        deliveryHint.innerHTML = '';
+        const text = document.createTextNode('Modo demostración (sin correo real) — tu nuevo código es: ');
+        const codeBadge = document.createElement('strong');
+        codeBadge.className = 'inline-block ml-1 px-2 py-0.5 rounded bg-lab-amber/15 border border-lab-amber/50 text-lab-amber tracking-[0.2em] font-bold';
+        codeBadge.textContent = res.demoCode;
+        deliveryHint.appendChild(text);
+        deliveryHint.appendChild(codeBadge);
       }
       App.audio.playSound('pulse');
     } catch (err) {

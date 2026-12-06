@@ -153,20 +153,7 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' });
       }
 
-      const emailVerificationEnabled = mailer.getMailerMode() !== 'console';
-      const user = db.registerUser(name, email, password, !emailVerificationEnabled);
-
-      // Si no hay proveedor de correo real configurado (Brevo/Resend), activa y entra directo
-      if (!emailVerificationEnabled) {
-        const { token } = db.createSession(user.id);
-        return sendJson(
-          res,
-          201,
-          { ok: true, requiresVerification: false, user },
-          { 'Set-Cookie': buildSessionCookie(token) }
-        );
-      }
-
+      const user = db.registerUser(name, email, password, false);
       const { code } = db.issueVerificationCode(user.id, false);
       const sent = await mailer.sendVerificationCode({
         toEmail: user.email,
@@ -174,12 +161,17 @@ async function handleApi(req, res, urlObj) {
         code
       });
 
-      return sendJson(res, 201, {
+      const payload = {
         ok: true,
         requiresVerification: true,
         email: user.email,
         delivery: sent.delivery
-      });
+      };
+      // Solo en modo demostración (sin Brevo/Resend), muestra el código en pantalla
+      if (sent.delivery === 'console') {
+        payload.demoCode = code;
+      }
+      return sendJson(res, 201, payload);
     } catch (err) {
       if (err.message === 'EMAIL_EXISTS') {
         return sendJson(res, 409, { ok: false, error: 'Ese correo ya tiene una cuenta registrada. Inicia sesión.' });
@@ -255,11 +247,15 @@ async function handleApi(req, res, urlObj) {
         code
       });
 
-      return sendJson(res, 200, {
+      const payload = {
         ok: true,
         email: user.email,
         delivery: sent.delivery
-      });
+      };
+      if (sent.delivery === 'console') {
+        payload.demoCode = code;
+      }
+      return sendJson(res, 200, payload);
     } catch (err) {
       const status = err.code === 'COOLDOWN' ? 429 : 500;
       return sendJson(res, status, { ok: false, error: err.message || 'No se pudo reenviar el código.' });
@@ -281,39 +277,36 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 401, { ok: false, error: 'Correo o contraseña incorrectos.' });
       }
 
-      let activeUser = user;
-      if (!activeUser.email_verified) {
-        const emailVerificationEnabled = mailer.getMailerMode() !== 'console';
-        if (!emailVerificationEnabled) {
-          activeUser = db.markUserVerifiedById(activeUser.id);
-        } else {
-          let delivery = mailer.getMailerMode();
-          try {
-            const { code } = db.issueVerificationCode(activeUser.id, true);
-            const sent = await mailer.sendVerificationCode({
-              toEmail: activeUser.email,
-              toName: activeUser.name,
-              code
-            });
-            delivery = sent.delivery;
-          } catch (cooldownErr) {
-            // Si ya se había enviado hace menos de 30s, el código anterior sigue vigente
-          }
-          return sendJson(res, 403, {
-            ok: false,
-            requiresVerification: true,
-            email: activeUser.email,
-            delivery,
-            error: 'Tu correo aún no está verificado. Ingresa el código de 6 dígitos que enviamos.'
+      if (!user.email_verified) {
+        let delivery = mailer.getMailerMode();
+        let demoCode = null;
+        try {
+          const { code } = db.issueVerificationCode(user.id, false);
+          const sent = await mailer.sendVerificationCode({
+            toEmail: user.email,
+            toName: user.name,
+            code
           });
-        }
+          delivery = sent.delivery;
+          if (sent.delivery === 'console') demoCode = code;
+        } catch (errSend) {}
+
+        const payload = {
+          ok: false,
+          requiresVerification: true,
+          email: user.email,
+          delivery,
+          error: 'Tu correo aún no está verificado. Ingresa el código de 6 dígitos.'
+        };
+        if (demoCode) payload.demoCode = demoCode;
+        return sendJson(res, 403, payload);
       }
 
-      const { token } = db.createSession(activeUser.id);
+      const { token } = db.createSession(user.id);
       return sendJson(
         res,
         200,
-        { ok: true, user: activeUser },
+        { ok: true, user },
         { 'Set-Cookie': buildSessionCookie(token) }
       );
     } catch (err) {
