@@ -1,6 +1,6 @@
 /* =========================================================================
-   MINI BASE DE DATOS SQLITE (node:sqlite nativo, cero dependencias)
-   Guarda usuarios, sesiones, verificación OTP, correos, comentarios y reacciones.
+   BASE DE DATOS DUAL: TURSO CLOUD (HTTP /v2/pipeline) O SQLITE LOCAL (data/blog.db)
+   Cero dependencias externas: usa fetch nativo para Turso y node:sqlite en local.
    ========================================================================= */
 
 'use strict';
@@ -17,16 +17,101 @@ const OTP_TTL_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RESEND_COOLDOWN_SEC = 30;
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
+const TURSO_URL_RAW = String(process.env.TURSO_DATABASE_URL || '').trim();
+const TURSO_TOKEN = String(process.env.TURSO_AUTH_TOKEN || '').trim();
+const USE_TURSO = Boolean(TURSO_URL_RAW && TURSO_TOKEN);
 
-// Referencia fuerte y persistente para evitar que V8 libere la conexión SQLite
-const db = new DatabaseSync(DB_PATH);
+function resolveTursoPipelineUrl(rawUrl) {
+  const httpUrl = rawUrl.replace(/^libsql:\/\//i, 'https://').replace(/\/+$/, '');
+  return `${httpUrl}/v2/pipeline`;
+}
 
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
+const TURSO_PIPELINE_URL = USE_TURSO ? resolveTursoPipelineUrl(TURSO_URL_RAW) : '';
 
-  CREATE TABLE IF NOT EXISTS users (
+let localDb = null;
+if (!USE_TURSO) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  localDb = new DatabaseSync(DB_PATH);
+  localDb.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+}
+
+// --- CONVERSIÓN DE TIPOS PARA TURSO HRANA V2 ---
+function toTursoArg(val) {
+  if (val === null || val === undefined) return { type: 'null' };
+  if (typeof val === 'boolean') return { type: 'integer', value: val ? '1' : '0' };
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) return { type: 'integer', value: String(val) };
+    return { type: 'float', value: val };
+  }
+  return { type: 'text', value: String(val) };
+}
+
+function fromTursoCell(cell) {
+  if (!cell || cell.type === 'null') return null;
+  if (cell.type === 'integer' || cell.type === 'float') return Number(cell.value);
+  if (cell.type === 'blob') return Buffer.from(cell.base64 || '', 'base64');
+  return cell.value;
+}
+
+async function tursoPipeline(statements) {
+  const requests = statements.map(item => ({
+    type: 'execute',
+    stmt: item.args && item.args.length
+      ? { sql: item.sql, args: item.args.map(toTursoArg) }
+      : { sql: item.sql }
+  }));
+  requests.push({ type: 'close' });
+
+  const res = await fetch(TURSO_PIPELINE_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${TURSO_TOKEN}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ requests })
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Turso HTTP ${res.status}: ${errText.slice(0, 200)}`);
+  }
+
+  const data = await res.json();
+  const results = Array.isArray(data.results) ? data.results : [];
+  const parsed = [];
+
+  for (let i = 0; i < statements.length; i++) {
+    const entry = results[i];
+    if (!entry || entry.type !== 'ok') {
+      const msg = entry && entry.error && entry.error.message
+        ? entry.error.message
+        : 'Error ejecutando consulta en Turso';
+      throw new Error(msg);
+    }
+    const r = entry.response && entry.response.result ? entry.response.result : {};
+    const cols = Array.isArray(r.cols) ? r.cols.map(c => c.name) : [];
+    const rows = Array.isArray(r.rows)
+      ? r.rows.map(rowCells => {
+          const obj = {};
+          for (let c = 0; c < cols.length; c++) {
+            obj[cols[c]] = fromTursoCell(rowCells[c]);
+          }
+          return obj;
+        })
+      : [];
+
+    parsed.push({
+      rows,
+      changes: Number(r.affected_row_count || 0),
+      lastInsertRowid: r.last_insert_rowid != null ? Number(r.last_insert_rowid) : 0
+    });
+  }
+
+  return parsed;
+}
+
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -34,37 +119,29 @@ db.exec(`
     email_verified INTEGER NOT NULL DEFAULT 0,
     role TEXT NOT NULL DEFAULT 'reader' CHECK(role IN ('reader', 'admin')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS verification_codes (
+  )`,
+  `CREATE TABLE IF NOT EXISTS verification_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     code_hash TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_verification_user
-    ON verification_codes(user_id);
-
-  CREATE TABLE IF NOT EXISTS sessions (
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_verification_user ON verification_codes(user_id)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     expires_at TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_sessions_user
-    ON sessions(user_id);
-
-  CREATE TABLE IF NOT EXISTS subscribers (
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
+  `CREATE TABLE IF NOT EXISTS subscribers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS comments (
+  )`,
+  `CREATE TABLE IF NOT EXISTS comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     article_day INTEGER NOT NULL CHECK(article_day BETWEEN 1 AND 7),
     parent_id INTEGER DEFAULT NULL REFERENCES comments(id) ON DELETE CASCADE,
@@ -73,60 +150,85 @@ db.exec(`
     content TEXT NOT NULL,
     likes INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_comments_day
-    ON comments(article_day, created_at DESC);
-
-  CREATE TABLE IF NOT EXISTS user_reactions (
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_comments_day ON comments(article_day, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id)`,
+  `CREATE TABLE IF NOT EXISTS user_reactions (
     article_day INTEGER NOT NULL CHECK(article_day BETWEEN 1 AND 7),
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type TEXT NOT NULL CHECK(type IN ('fire', 'mind', 'idea')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (article_day, user_id)
-  );
-
-  CREATE TABLE IF NOT EXISTS user_progress (
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_progress (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     article_day INTEGER NOT NULL CHECK(article_day BETWEEN 1 AND 7),
     completed_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, article_day)
-  );
-`);
+  )`
+];
 
-// Migración segura si las tablas ya existían de una versión previa
-const userCols = new Set(
-  db.prepare('PRAGMA table_info(users)').all().map(c => c.name)
-);
-if (!userCols.has('email_verified')) {
-  db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1');
+let initPromise = null;
+
+async function ensureReady() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      if (USE_TURSO) {
+        await tursoPipeline(SCHEMA_STATEMENTS.map(sql => ({ sql })));
+      } else {
+        for (const sql of SCHEMA_STATEMENTS) {
+          localDb.exec(sql);
+        }
+        // Migraciones seguras para bases locales existentes
+        const userCols = new Set(localDb.prepare('PRAGMA table_info(users)').all().map(c => c.name));
+        if (!userCols.has('email_verified')) {
+          localDb.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1');
+        }
+        const commentCols = new Set(localDb.prepare('PRAGMA table_info(comments)').all().map(c => c.name));
+        if (!commentCols.has('parent_id')) {
+          localDb.exec('ALTER TABLE comments ADD COLUMN parent_id INTEGER DEFAULT NULL REFERENCES comments(id) ON DELETE CASCADE');
+        }
+        if (!commentCols.has('likes')) {
+          localDb.exec('ALTER TABLE comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0');
+        }
+        if (!commentCols.has('user_id')) {
+          localDb.exec('ALTER TABLE comments ADD COLUMN user_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL');
+        }
+      }
+    })().catch(err => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
 }
 
-const commentCols = new Set(
-  db.prepare('PRAGMA table_info(comments)').all().map(c => c.name)
-);
-if (!commentCols.has('parent_id')) {
-  db.exec('ALTER TABLE comments ADD COLUMN parent_id INTEGER DEFAULT NULL REFERENCES comments(id) ON DELETE CASCADE');
-}
-if (!commentCols.has('likes')) {
-  db.exec('ALTER TABLE comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0');
-}
-if (!commentCols.has('user_id')) {
-  db.exec('ALTER TABLE comments ADD COLUMN user_id INTEGER DEFAULT NULL REFERENCES users(id) ON DELETE SET NULL');
-}
-db.exec('CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id)');
-
-// Helpers seguros sobre db (evitan statements finalizados en Node 22/24/26)
-function queryGet(sql, ...params) {
-  return db.prepare(sql).get(...params);
+async function queryGet(sql, ...params) {
+  await ensureReady();
+  if (USE_TURSO) {
+    const [res] = await tursoPipeline([{ sql, args: params }]);
+    return res.rows[0] || undefined;
+  }
+  return localDb.prepare(sql).get(...params);
 }
 
-function queryAll(sql, ...params) {
-  return db.prepare(sql).all(...params);
+async function queryAll(sql, ...params) {
+  await ensureReady();
+  if (USE_TURSO) {
+    const [res] = await tursoPipeline([{ sql, args: params }]);
+    return res.rows;
+  }
+  return localDb.prepare(sql).all(...params);
 }
 
-function queryRun(sql, ...params) {
-  return db.prepare(sql).run(...params);
+async function queryRun(sql, ...params) {
+  await ensureReady();
+  if (USE_TURSO) {
+    const [res] = await tursoPipeline([{ sql, args: params }]);
+    return { changes: res.changes, lastInsertRowid: res.lastInsertRowid };
+  }
+  const r = localDb.prepare(sql).run(...params);
+  return { changes: Number(r.changes || 0), lastInsertRowid: Number(r.lastInsertRowid || 0) };
 }
 
 // --- SEGURIDAD DE CONTRASEÑAS Y CÓDIGOS OTP ---
@@ -154,10 +256,10 @@ function toSqlUtc(date) {
   return date.toISOString().replace('T', ' ').slice(0, 19);
 }
 
-// --- FUNCIONES DE AUTENTICACIÓN Y VERIFICACIÓN DE CORREO ---
-function registerUser(name, email, password, autoVerify = false) {
+// --- AUTENTICACIÓN Y VERIFICACIÓN DE CORREO ---
+async function registerUser(name, email, password, autoVerify = false) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  const existing = queryGet(
+  const existing = await queryGet(
     'SELECT id, name, email, password_hash, email_verified, role, created_at FROM users WHERE email = ?',
     normalizedEmail
   );
@@ -168,7 +270,7 @@ function registerUser(name, email, password, autoVerify = false) {
     if (existing.email_verified) {
       throw new Error('EMAIL_EXISTS');
     }
-    queryRun(
+    await queryRun(
       'UPDATE users SET name = ?, password_hash = ?, email_verified = ? WHERE id = ? AND email_verified = 0',
       name,
       passwordHash,
@@ -176,7 +278,7 @@ function registerUser(name, email, password, autoVerify = false) {
       existing.id
     );
     if (autoVerify) {
-      queryRun('DELETE FROM verification_codes WHERE user_id = ?', existing.id);
+      await queryRun('DELETE FROM verification_codes WHERE user_id = ?', existing.id);
     }
     return queryGet(
       'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
@@ -184,7 +286,7 @@ function registerUser(name, email, password, autoVerify = false) {
     );
   }
 
-  const result = queryRun(
+  const result = await queryRun(
     'INSERT INTO users (name, email, password_hash, email_verified, role) VALUES (?, ?, ?, ?, ?)',
     name,
     normalizedEmail,
@@ -194,22 +296,22 @@ function registerUser(name, email, password, autoVerify = false) {
   );
   return queryGet(
     'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
-    Number(result.lastInsertRowid)
+    result.lastInsertRowid
   );
 }
 
-function markUserVerifiedById(userId) {
-  queryRun('UPDATE users SET email_verified = 1 WHERE id = ?', userId);
-  queryRun('DELETE FROM verification_codes WHERE user_id = ?', userId);
+async function markUserVerifiedById(userId) {
+  await queryRun('UPDATE users SET email_verified = 1 WHERE id = ?', userId);
+  await queryRun('DELETE FROM verification_codes WHERE user_id = ?', userId);
   return queryGet(
     'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
     userId
   );
 }
 
-function findUserByEmailPublic(email) {
+async function findUserByEmailPublic(email) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  const u = queryGet(
+  const u = await queryGet(
     'SELECT id, name, email, email_verified, role FROM users WHERE email = ?',
     normalizedEmail
   );
@@ -223,14 +325,14 @@ function findUserByEmailPublic(email) {
   };
 }
 
-function issueVerificationCode(userId, enforceCooldown = false) {
+async function issueVerificationCode(userId, enforceCooldown = false) {
   if (enforceCooldown) {
-    const latest = queryGet(
+    const latest = await queryGet(
       'SELECT id, created_at FROM verification_codes WHERE user_id = ? ORDER BY id DESC LIMIT 1',
       userId
     );
     if (latest) {
-      const createdMs = Date.parse(latest.created_at.replace(' ', 'T') + 'Z');
+      const createdMs = Date.parse(String(latest.created_at).replace(' ', 'T') + 'Z');
       const elapsedSec = (Date.now() - createdMs) / 1000;
       if (elapsedSec < OTP_RESEND_COOLDOWN_SEC) {
         const waitSec = Math.ceil(OTP_RESEND_COOLDOWN_SEC - elapsedSec);
@@ -245,8 +347,8 @@ function issueVerificationCode(userId, enforceCooldown = false) {
   const codeHash = hashOtpCode(code);
   const expiresAt = toSqlUtc(new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000));
 
-  queryRun('DELETE FROM verification_codes WHERE user_id = ?', userId);
-  queryRun(
+  await queryRun('DELETE FROM verification_codes WHERE user_id = ?', userId);
+  await queryRun(
     'INSERT INTO verification_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?)',
     userId,
     codeHash,
@@ -255,9 +357,9 @@ function issueVerificationCode(userId, enforceCooldown = false) {
   return { code, expiresAt };
 }
 
-function verifyEmailCode(email, code) {
+async function verifyEmailCode(email, code) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  const user = queryGet(
+  const user = await queryGet(
     'SELECT id, email_verified FROM users WHERE email = ?',
     normalizedEmail
   );
@@ -269,17 +371,17 @@ function verifyEmailCode(email, code) {
     );
   }
 
-  const record = queryGet(
+  const record = await queryGet(
     'SELECT id, code_hash, attempts, expires_at FROM verification_codes WHERE user_id = ? ORDER BY id DESC LIMIT 1',
     user.id
   );
   if (!record) throw new Error('CODE_MISSING');
   if (record.expires_at <= toSqlUtc(new Date())) {
-    queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
+    await queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
     throw new Error('CODE_EXPIRED');
   }
   if (record.attempts >= OTP_MAX_ATTEMPTS) {
-    queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
+    await queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
     throw new Error('TOO_MANY_ATTEMPTS');
   }
 
@@ -288,24 +390,24 @@ function verifyEmailCode(email, code) {
   const matches = providedHash.length === storedHash.length && crypto.timingSafeEqual(providedHash, storedHash);
 
   if (!matches) {
-    queryRun('UPDATE verification_codes SET attempts = attempts + 1 WHERE id = ?', record.id);
+    await queryRun('UPDATE verification_codes SET attempts = attempts + 1 WHERE id = ?', record.id);
     const remaining = Math.max(0, OTP_MAX_ATTEMPTS - (record.attempts + 1));
     const err = new Error('CODE_INVALID');
     err.remaining = remaining;
     throw err;
   }
 
-  queryRun('UPDATE users SET email_verified = 1 WHERE id = ?', user.id);
-  queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
+  await queryRun('UPDATE users SET email_verified = 1 WHERE id = ?', user.id);
+  await queryRun('DELETE FROM verification_codes WHERE user_id = ?', user.id);
   return queryGet(
     'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
     user.id
   );
 }
 
-function authenticateUser(email, password) {
+async function authenticateUser(email, password) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
-  const user = queryGet(
+  const user = await queryGet(
     'SELECT id, name, email, password_hash, email_verified, role, created_at FROM users WHERE email = ?',
     normalizedEmail
   );
@@ -322,17 +424,17 @@ function authenticateUser(email, password) {
   };
 }
 
-function createSession(userId) {
-  queryRun("DELETE FROM sessions WHERE expires_at <= datetime('now')");
+async function createSession(userId) {
+  await queryRun("DELETE FROM sessions WHERE expires_at <= datetime('now')");
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = toSqlUtc(new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000));
-  queryRun('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', token, userId, expiresAt);
+  await queryRun('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', token, userId, expiresAt);
   return { token, expiresAt };
 }
 
-function getUserBySessionToken(token) {
+async function getUserBySessionToken(token) {
   if (!token) return null;
-  const row = queryGet(
+  const row = await queryGet(
     `SELECT u.id, u.name, u.email, u.email_verified, u.role, s.expires_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -341,7 +443,7 @@ function getUserBySessionToken(token) {
   );
   if (!row || !row.email_verified) return null;
   if (row.expires_at <= toSqlUtc(new Date())) {
-    queryRun('DELETE FROM sessions WHERE token = ?', token);
+    await queryRun('DELETE FROM sessions WHERE token = ?', token);
     return null;
   }
   return {
@@ -353,15 +455,15 @@ function getUserBySessionToken(token) {
   };
 }
 
-function destroySession(token) {
+async function destroySession(token) {
   if (!token) return;
-  queryRun('DELETE FROM sessions WHERE token = ?', token);
+  await queryRun('DELETE FROM sessions WHERE token = ?', token);
 }
 
 // --- SUSCRIPTORES ---
-function addSubscriber(email) {
+async function addSubscriber(email) {
   const normalized = String(email || '').trim().toLowerCase();
-  const result = queryRun('INSERT OR IGNORE INTO subscribers (email) VALUES (?)', normalized);
+  const result = await queryRun('INSERT OR IGNORE INTO subscribers (email) VALUES (?)', normalized);
   return {
     email: normalized,
     alreadySubscribed: result.changes === 0
@@ -369,7 +471,7 @@ function addSubscriber(email) {
 }
 
 // --- COMENTARIOS ---
-function getComments(day) {
+async function getComments(day) {
   return queryAll(
     `SELECT id, article_day, parent_id, user_id, author, content, likes, created_at
      FROM comments
@@ -380,37 +482,37 @@ function getComments(day) {
   );
 }
 
-function getCommentById(commentId) {
+async function getCommentById(commentId) {
   const id = Number(commentId);
   if (!Number.isInteger(id) || id <= 0) return null;
-  return queryGet(
+  return (await queryGet(
     `SELECT id, article_day, parent_id, user_id, author, content, likes, created_at
      FROM comments
      WHERE id = ?`,
     id
-  ) || null;
+  )) || null;
 }
 
-function getCommentCountsByDay() {
+async function getCommentCountsByDay() {
   const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
-  const rows = queryAll('SELECT article_day, COUNT(*) AS total FROM comments GROUP BY article_day');
+  const rows = await queryAll('SELECT article_day, COUNT(*) AS total FROM comments GROUP BY article_day');
   for (const row of rows) {
     counts[row.article_day] = row.total;
   }
   return counts;
 }
 
-function addComment(day, user, content, parentId = null) {
+async function addComment(day, user, content, parentId = null) {
   let resolvedParentId = null;
   if (parentId !== null && parentId !== undefined && parentId !== '') {
     const pid = Number(parentId);
     if (!Number.isInteger(pid) || pid <= 0) throw new Error('INVALID_PARENT');
-    const parent = getCommentById(pid);
+    const parent = await getCommentById(pid);
     if (!parent || parent.article_day !== day) throw new Error('PARENT_NOT_FOUND');
     resolvedParentId = parent.parent_id ? parent.parent_id : parent.id;
   }
 
-  const result = queryRun(
+  const result = await queryRun(
     'INSERT INTO comments (article_day, parent_id, user_id, author, content) VALUES (?, ?, ?, ?, ?)',
     day,
     resolvedParentId,
@@ -418,28 +520,28 @@ function addComment(day, user, content, parentId = null) {
     user.name,
     content
   );
-  return getCommentById(Number(result.lastInsertRowid));
+  return getCommentById(result.lastInsertRowid);
 }
 
-function likeComment(commentId) {
+async function likeComment(commentId) {
   const id = Number(commentId);
   if (!Number.isInteger(id) || id <= 0) return null;
-  const result = queryRun('UPDATE comments SET likes = likes + 1 WHERE id = ?', id);
+  const result = await queryRun('UPDATE comments SET likes = likes + 1 WHERE id = ?', id);
   if (result.changes === 0) return null;
   return getCommentById(id);
 }
 
-function deleteComment(commentId) {
+async function deleteComment(commentId) {
   const id = Number(commentId);
   if (!Number.isInteger(id) || id <= 0) return false;
-  queryRun('DELETE FROM comments WHERE parent_id = ?', id);
-  const result = queryRun('DELETE FROM comments WHERE id = ?', id);
+  await queryRun('DELETE FROM comments WHERE parent_id = ?', id);
+  const result = await queryRun('DELETE FROM comments WHERE id = ?', id);
   return result.changes > 0;
 }
 
-// --- REACCIONES (1 POR USUARIO Y ARTÍCULO: TOGGLE / CAMBIO) ---
-function getReactions(day, userId = null) {
-  const rows = queryAll(
+// --- REACCIONES (1 POR USUARIO Y ARTÍCULO) ---
+async function getReactions(day, userId = null) {
+  const rows = await queryAll(
     'SELECT type, COUNT(*) AS count FROM user_reactions WHERE article_day = ? GROUP BY type',
     day
   );
@@ -449,7 +551,7 @@ function getReactions(day, userId = null) {
   }
   let userReaction = null;
   if (userId) {
-    const mine = queryGet(
+    const mine = await queryGet(
       'SELECT type FROM user_reactions WHERE article_day = ? AND user_id = ?',
       day,
       userId
@@ -459,16 +561,16 @@ function getReactions(day, userId = null) {
   return { reactions: counts, userReaction };
 }
 
-function toggleUserReaction(day, userId, type) {
-  const existing = queryGet(
+async function toggleUserReaction(day, userId, type) {
+  const existing = await queryGet(
     'SELECT type FROM user_reactions WHERE article_day = ? AND user_id = ?',
     day,
     userId
   );
   if (existing && existing.type === type) {
-    queryRun('DELETE FROM user_reactions WHERE article_day = ? AND user_id = ?', day, userId);
+    await queryRun('DELETE FROM user_reactions WHERE article_day = ? AND user_id = ?', day, userId);
   } else {
-    queryRun(
+    await queryRun(
       `INSERT INTO user_reactions (article_day, user_id, type, updated_at)
        VALUES (?, ?, ?, datetime('now'))
        ON CONFLICT(article_day, user_id)
@@ -482,16 +584,16 @@ function toggleUserReaction(day, userId, type) {
 }
 
 // --- PROGRESO DE MISIONES POR USUARIO (1..7) ---
-function getUserProgress(userId) {
-  const rows = queryAll(
+async function getUserProgress(userId) {
+  const rows = await queryAll(
     'SELECT article_day FROM user_progress WHERE user_id = ? ORDER BY article_day ASC',
     userId
   );
   return rows.map(r => r.article_day);
 }
 
-function markUserDayCompleted(userId, day) {
-  queryRun(
+async function markUserDayCompleted(userId, day) {
+  await queryRun(
     'INSERT OR IGNORE INTO user_progress (user_id, article_day) VALUES (?, ?)',
     userId,
     day
@@ -499,18 +601,32 @@ function markUserDayCompleted(userId, day) {
   return getUserProgress(userId);
 }
 
-function getStats() {
+async function getStats() {
+  const [u, s, c] = await Promise.all([
+    queryGet('SELECT COUNT(*) AS total FROM users'),
+    queryGet('SELECT COUNT(*) AS total FROM subscribers'),
+    queryGet('SELECT COUNT(*) AS total FROM comments')
+  ]);
   return {
-    dbPath: 'data/blog.db',
-    usersCount: queryGet('SELECT COUNT(*) AS total FROM users').total,
-    subscribersCount: queryGet('SELECT COUNT(*) AS total FROM subscribers').total,
-    commentsCount: queryGet('SELECT COUNT(*) AS total FROM comments').total
+    engine: USE_TURSO ? 'turso' : 'sqlite',
+    dbPath: USE_TURSO ? 'Turso Cloud (SQLite)' : 'data/blog.db',
+    usersCount: u ? u.total : 0,
+    subscribersCount: s ? s.total : 0,
+    commentsCount: c ? c.total : 0
   };
 }
 
+function getEngineName() {
+  return USE_TURSO ? 'turso' : 'sqlite';
+}
+
 module.exports = {
-  db,
+  db: localDb,
   DB_PATH,
+  USE_TURSO,
+  ensureReady,
+  getEngineName,
+  queryAll,
   registerUser,
   markUserVerifiedById,
   findUserByEmailPublic,

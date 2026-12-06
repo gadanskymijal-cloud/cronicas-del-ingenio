@@ -1,6 +1,6 @@
 /* =========================================================================
-   SERVIDOR LOCAL — CRÓNICAS DEL INGENIO (Node.js nativo + SQLite)
-   Sirve el blog estático y expone la API de usuarios, correos, comentarios y reacciones.
+   SERVIDOR — CRÓNICAS DEL INGENIO (Node.js nativo + SQLite / Turso Cloud)
+   Sirve el blog estático y expone la API de usuarios, correos, comentarios y progreso.
    ========================================================================= */
 
 'use strict';
@@ -69,7 +69,7 @@ function getSessionToken(req) {
   return null;
 }
 
-function getSessionUser(req) {
+async function getSessionUser(req) {
   const token = getSessionToken(req);
   return db.getUserBySessionToken(token);
 }
@@ -122,17 +122,17 @@ async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
 
   if (req.method === 'GET' && pathname === '/api/health') {
+    const stats = await db.getStats();
     return sendJson(res, 200, {
       ok: true,
-      engine: 'sqlite',
       mailer: mailer.getMailerMode(),
-      ...db.getStats()
+      ...stats
     });
   }
 
   // --- AUTENTICACIÓN DE USUARIOS CON VERIFICACIÓN DE CORREO (OTP 6 DÍGITOS) ---
   if (req.method === 'GET' && pathname === '/api/auth/me') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     return sendJson(res, 200, { ok: true, user });
   }
 
@@ -153,8 +153,8 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' });
       }
 
-      const user = db.registerUser(name, email, password, false);
-      const { code } = db.issueVerificationCode(user.id, false);
+      const user = await db.registerUser(name, email, password, false);
+      const { code } = await db.issueVerificationCode(user.id, false);
       const sent = await mailer.sendVerificationCode({
         toEmail: user.email,
         toName: user.name,
@@ -167,7 +167,6 @@ async function handleApi(req, res, urlObj) {
         email: user.email,
         delivery: sent.delivery
       };
-      // Solo en modo demostración (sin Brevo/Resend), muestra el código en pantalla
       if (sent.delivery === 'console') {
         payload.demoCode = code;
       }
@@ -195,8 +194,8 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Ingresa un código válido de 6 dígitos.' });
       }
 
-      const user = db.verifyEmailCode(email, code);
-      const { token } = db.createSession(user.id);
+      const user = await db.verifyEmailCode(email, code);
+      const { token } = await db.createSession(user.id);
       return sendJson(
         res,
         200,
@@ -232,7 +231,7 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Correo inválido.' });
       }
 
-      const user = db.findUserByEmailPublic(email);
+      const user = await db.findUserByEmailPublic(email);
       if (!user) {
         return sendJson(res, 404, { ok: false, error: 'No encontramos una cuenta con ese correo.' });
       }
@@ -240,7 +239,7 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Ese correo ya está verificado. Inicia sesión.' });
       }
 
-      const { code } = db.issueVerificationCode(user.id, true);
+      const { code } = await db.issueVerificationCode(user.id, true);
       const sent = await mailer.sendVerificationCode({
         toEmail: user.email,
         toName: user.name,
@@ -272,7 +271,7 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'Ingresa tu correo y contraseña.' });
       }
 
-      const user = db.authenticateUser(email, password);
+      const user = await db.authenticateUser(email, password);
       if (!user) {
         return sendJson(res, 401, { ok: false, error: 'Correo o contraseña incorrectos.' });
       }
@@ -281,7 +280,7 @@ async function handleApi(req, res, urlObj) {
         let delivery = mailer.getMailerMode();
         let demoCode = null;
         try {
-          const { code } = db.issueVerificationCode(user.id, false);
+          const { code } = await db.issueVerificationCode(user.id, false);
           const sent = await mailer.sendVerificationCode({
             toEmail: user.email,
             toName: user.name,
@@ -302,7 +301,7 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 403, payload);
       }
 
-      const { token } = db.createSession(user.id);
+      const { token } = await db.createSession(user.id);
       return sendJson(
         res,
         200,
@@ -316,7 +315,7 @@ async function handleApi(req, res, urlObj) {
 
   if (req.method === 'POST' && pathname === '/api/auth/logout') {
     const token = getSessionToken(req);
-    if (token) db.destroySession(token);
+    if (token) await db.destroySession(token);
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearSessionCookie() });
   }
 
@@ -328,9 +327,10 @@ async function handleApi(req, res, urlObj) {
       if (!isValidEmail(email)) {
         return sendJson(res, 400, { ok: false, error: 'Ingresa un correo electrónico válido.' });
       }
-      const saved = db.addSubscriber(email);
+      const saved = await db.addSubscriber(email);
       return sendJson(res, saved.alreadySubscribed ? 200 : 201, {
         ok: true,
+        engine: db.getEngineName(),
         ...saved
       });
     } catch (err) {
@@ -341,7 +341,8 @@ async function handleApi(req, res, urlObj) {
 
   // --- COMENTARIOS ---
   if (req.method === 'GET' && pathname === '/api/comments/counts') {
-    return sendJson(res, 200, { ok: true, counts: db.getCommentCountsByDay() });
+    const counts = await db.getCommentCountsByDay();
+    return sendJson(res, 200, { ok: true, engine: db.getEngineName(), counts });
   }
 
   if (req.method === 'GET' && pathname === '/api/comments') {
@@ -349,12 +350,12 @@ async function handleApi(req, res, urlObj) {
     if (!day) {
       return sendJson(res, 400, { ok: false, error: 'Artículo inválido (debe ser 1 a 7).' });
     }
-    return sendJson(res, 200, { ok: true, day, comments: db.getComments(day) });
+    const comments = await db.getComments(day);
+    return sendJson(res, 200, { ok: true, engine: db.getEngineName(), day, comments });
   }
 
-  // Publicar comentario o respuesta (requiere sesión iniciada)
   if (req.method === 'POST' && pathname === '/api/comments') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     if (!user) {
       return sendJson(res, 401, { ok: false, error: 'Debes iniciar sesión para comentar.' });
     }
@@ -372,8 +373,8 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'El comentario debe tener entre 3 y 500 caracteres.' });
       }
 
-      const comment = db.addComment(day, user, content, parentId);
-      return sendJson(res, 201, { ok: true, comment });
+      const comment = await db.addComment(day, user, content, parentId);
+      return sendJson(res, 201, { ok: true, engine: db.getEngineName(), comment });
     } catch (err) {
       if (err.message === 'PARENT_NOT_FOUND' || err.message === 'INVALID_PARENT') {
         return sendJson(res, 400, { ok: false, error: 'El comentario al que intentas responder no existe.' });
@@ -383,53 +384,48 @@ async function handleApi(req, res, urlObj) {
     }
   }
 
-  // Votar útil (like) en un comentario: POST /api/comments/:id/like
   const likeMatch = pathname.match(/^\/api\/comments\/(\d+)\/like$/);
   if (req.method === 'POST' && likeMatch) {
-    const updated = db.likeComment(Number(likeMatch[1]));
+    const updated = await db.likeComment(Number(likeMatch[1]));
     if (!updated) {
       return sendJson(res, 404, { ok: false, error: 'Comentario no encontrado.' });
     }
     return sendJson(res, 200, { ok: true, comment: updated });
   }
 
-  // Eliminar comentario (autor propio o moderador con clave)
   const deleteMatch = pathname.match(/^\/api\/comments\/(\d+)$/);
   if (req.method === 'DELETE' && deleteMatch) {
     const commentId = Number(deleteMatch[1]);
-    const target = db.getCommentById(commentId);
+    const target = await db.getCommentById(commentId);
     if (!target) {
       return sendJson(res, 404, { ok: false, error: 'Comentario no encontrado.' });
     }
 
     const providedKey = String(req.headers['x-admin-key'] || '').trim();
     const isAdmin = Boolean(providedKey && providedKey === ADMIN_KEY);
-    const sessionUser = getSessionUser(req);
-    const isOwner = Boolean(sessionUser && target.user_id && target.user_id === sessionUser.id);
+    const sessionUser = await getSessionUser(req);
+    const isOwner = Boolean(sessionUser && target.user_id && Number(target.user_id) === Number(sessionUser.id));
 
     if (!isAdmin && !isOwner) {
       return sendJson(res, 401, { ok: false, error: 'No tienes permiso para eliminar este comentario.' });
     }
 
-    db.deleteComment(commentId);
+    await db.deleteComment(commentId);
     return sendJson(res, 200, { ok: true, deletedId: commentId });
   }
 
   // --- PROGRESO DE MISIONES POR USUARIO ---
   if (req.method === 'GET' && pathname === '/api/progress') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     if (!user) {
       return sendJson(res, 200, { ok: true, authenticated: false, completedDays: [] });
     }
-    return sendJson(res, 200, {
-      ok: true,
-      authenticated: true,
-      completedDays: db.getUserProgress(user.id)
-    });
+    const completedDays = await db.getUserProgress(user.id);
+    return sendJson(res, 200, { ok: true, authenticated: true, completedDays });
   }
 
   if (req.method === 'POST' && pathname === '/api/progress') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     if (!user) {
       return sendJson(res, 401, { ok: false, error: 'Inicia sesión para guardar tu progreso en tu cuenta.' });
     }
@@ -439,7 +435,7 @@ async function handleApi(req, res, urlObj) {
       if (!day) {
         return sendJson(res, 400, { ok: false, error: 'Día de misión inválido.' });
       }
-      const completedDays = db.markUserDayCompleted(user.id, day);
+      const completedDays = await db.markUserDayCompleted(user.id, day);
       return sendJson(res, 200, { ok: true, completedDays });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: 'Solicitud inválida.' });
@@ -452,13 +448,13 @@ async function handleApi(req, res, urlObj) {
     if (!day) {
       return sendJson(res, 400, { ok: false, error: 'Artículo inválido.' });
     }
-    const sessionUser = getSessionUser(req);
-    const data = db.getReactions(day, sessionUser ? sessionUser.id : null);
+    const sessionUser = await getSessionUser(req);
+    const data = await db.getReactions(day, sessionUser ? sessionUser.id : null);
     return sendJson(res, 200, { ok: true, day, ...data });
   }
 
   if (req.method === 'POST' && pathname === '/api/reactions') {
-    const user = getSessionUser(req);
+    const user = await getSessionUser(req);
     if (!user) {
       return sendJson(res, 401, { ok: false, error: 'Debes iniciar sesión para reaccionar.' });
     }
@@ -470,7 +466,7 @@ async function handleApi(req, res, urlObj) {
       if (!day || !['fire', 'mind', 'idea'].includes(type)) {
         return sendJson(res, 400, { ok: false, error: 'Reacción inválida.' });
       }
-      const data = db.toggleUserReaction(day, user.id, type);
+      const data = await db.toggleUserReaction(day, user.id, type);
       return sendJson(res, 200, { ok: true, day, ...data });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: 'Solicitud inválida.' });
@@ -530,11 +526,18 @@ const server = http.createServer((req, res) => {
 });
 
 if (require.main === module) {
-  server.listen(PORT, HOST, () => {
-    console.log(`Crónicas del Ingenio disponible en http://localhost:${PORT}`);
-    console.log(`Base de datos SQLite activa en ${db.DB_PATH}`);
-    console.log(`Modo de correo: ${mailer.getMailerMode().toUpperCase()}`);
-  });
+  db.ensureReady()
+    .then(() => {
+      server.listen(PORT, HOST, () => {
+        console.log(`Crónicas del Ingenio disponible en http://localhost:${PORT}`);
+        console.log(`Base de datos activa: ${db.USE_TURSO ? 'Turso Cloud (SQLite)' : db.DB_PATH}`);
+        console.log(`Modo de correo: ${mailer.getMailerMode().toUpperCase()}`);
+      });
+    })
+    .catch((err) => {
+      console.error('No se pudo inicializar la base de datos:', err);
+      process.exit(1);
+    });
 }
 
 module.exports = { server, ADMIN_KEY, SESSION_COOKIE };

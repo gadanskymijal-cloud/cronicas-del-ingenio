@@ -226,7 +226,7 @@
         method: 'POST',
         body: JSON.stringify({ email })
       });
-      return { ...data, storage: 'sqlite' };
+      return { ...data, storage: data.engine || 'sqlite' };
     } catch (err) {
       if (err.isApiError) throw err;
       backendAvailable = false;
@@ -261,7 +261,7 @@
   async function fetchComments(day) {
     try {
       const data = await requestJson(`/api/comments?day=${encodeURIComponent(day)}`);
-      return { comments: data.comments || [], storage: 'sqlite' };
+      return { comments: data.comments || [], storage: data.engine || 'sqlite' };
     } catch (err) {
       if (err.isApiError) throw err;
       backendAvailable = false;
@@ -276,7 +276,7 @@
         method: 'POST',
         body: JSON.stringify({ day, content, parentId })
       });
-      return { comment: data.comment, storage: 'sqlite' };
+      return { comment: data.comment, storage: data.engine || 'sqlite' };
     } catch (err) {
       if (err.isApiError) throw err;
       backendAvailable = false;

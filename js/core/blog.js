@@ -174,7 +174,11 @@
       input.value = '';
       msg.classList.remove('text-slate-400', 'text-lab-danger');
       msg.classList.add('text-lab-emerald');
-      const suffix = res.storage === 'sqlite' ? ' (guardado en data/blog.db)' : ' (guardado localmente)';
+      const suffix = res.storage === 'turso'
+        ? ' (guardado en Turso Cloud)'
+        : res.storage === 'sqlite'
+          ? ' (guardado en data/blog.db)'
+          : ' (guardado localmente)';
       msg.textContent = res.alreadySubscribed
         ? `✓ ${res.email} ya estaba suscrito al blog${suffix}.`
         : `✓ ¡Listo! Guardamos ${res.email} para la Temporada 02${suffix}.`;

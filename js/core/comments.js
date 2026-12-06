@@ -72,7 +72,10 @@
   function updateStorageBadge(storage) {
     const badge = document.getElementById('dbStorageBadge');
     if (!badge) return;
-    if (storage === 'sqlite') {
+    if (storage === 'turso') {
+      badge.textContent = 'Turso Cloud · SQLite';
+      badge.className = 'px-2.5 py-1 rounded-md bg-lab-cyan/15 border border-lab-cyan/45 text-lab-cyan font-semibold';
+    } else if (storage === 'sqlite') {
       badge.textContent = 'SQLite · data/blog.db';
       badge.className = 'px-2.5 py-1 rounded-md bg-lab-emerald/15 border border-lab-emerald/40 text-lab-emerald';
     } else {
@@ -420,9 +423,11 @@
       cancelReply();
 
       feedbackEl.className = 'font-mono text-[11px] text-lab-emerald';
-      feedbackEl.textContent = storage === 'sqlite'
-        ? '✓ Comentario publicado y guardado en data/blog.db.'
-        : '✓ Comentario guardado localmente en este navegador.';
+      feedbackEl.textContent = storage === 'turso'
+        ? '✓ Comentario publicado y guardado en Turso Cloud.'
+        : storage === 'sqlite'
+          ? '✓ Comentario publicado y guardado en data/blog.db.'
+          : '✓ Comentario guardado localmente en este navegador.';
       App.audio.playSound('success');
 
       await loadForDay(currentDay);
