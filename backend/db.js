@@ -85,6 +85,13 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (article_day, user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS user_progress (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    article_day INTEGER NOT NULL CHECK(article_day BETWEEN 1 AND 7),
+    completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, article_day)
+  );
 `);
 
 // Migración segura si las tablas ya existían de una versión previa
@@ -474,6 +481,24 @@ function toggleUserReaction(day, userId, type) {
   return getReactions(day, userId);
 }
 
+// --- PROGRESO DE MISIONES POR USUARIO (1..7) ---
+function getUserProgress(userId) {
+  const rows = queryAll(
+    'SELECT article_day FROM user_progress WHERE user_id = ? ORDER BY article_day ASC',
+    userId
+  );
+  return rows.map(r => r.article_day);
+}
+
+function markUserDayCompleted(userId, day) {
+  queryRun(
+    'INSERT OR IGNORE INTO user_progress (user_id, article_day) VALUES (?, ?)',
+    userId,
+    day
+  );
+  return getUserProgress(userId);
+}
+
 function getStats() {
   return {
     dbPath: 'data/blog.db',
@@ -504,5 +529,7 @@ module.exports = {
   deleteComment,
   getReactions,
   toggleUserReaction,
+  getUserProgress,
+  markUserDayCompleted,
   getStats
 };

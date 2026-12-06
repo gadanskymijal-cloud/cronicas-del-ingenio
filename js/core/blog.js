@@ -21,26 +21,63 @@
     return activeDay;
   }
 
-  function loadProgress() {
+  function loadGuestProgress() {
+    const next = new Set();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) {
-          completedDays = new Set(arr.filter(n => n >= 1 && n <= App.TOTAL_DAYS));
+          arr.filter(n => n >= 1 && n <= App.TOTAL_DAYS).forEach(n => next.add(n));
         }
+      }
+    } catch (e) {}
+    return next;
+  }
+
+  function loadProgress() {
+    completedDays = loadGuestProgress();
+  }
+
+  async function syncProgressForAuth() {
+    const user = App.auth ? App.auth.getUser() : null;
+    if (!user) {
+      completedDays = loadGuestProgress();
+      updateNavStyles();
+      renderHomeCatalog();
+      return;
+    }
+
+    try {
+      const res = await App.api.fetchProgress();
+      if (App.auth && App.auth.getUser() && App.auth.getUser().id === user.id) {
+        completedDays = new Set(
+          (res.completedDays || []).filter(n => n >= 1 && n <= App.TOTAL_DAYS)
+        );
+        updateNavStyles();
+        renderHomeCatalog();
       }
     } catch (e) {}
   }
 
   function markDayCompleted(day) {
-    if (completedDays.has(day)) return;
+    if (day < 1 || day > App.TOTAL_DAYS) return;
+    const isNew = !completedDays.has(day);
     completedDays.add(day);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedDays]));
-    } catch (e) {}
-    updateNavStyles();
-    renderHomeCatalog();
+
+    const user = App.auth ? App.auth.getUser() : null;
+    if (user && App.api && typeof App.api.saveCompletedDay === 'function') {
+      App.api.saveCompletedDay(day).catch(() => {});
+    } else {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedDays]));
+      } catch (e) {}
+    }
+
+    if (isNew) {
+      updateNavStyles();
+      renderHomeCatalog();
+    }
   }
 
   function buildNavButtons() {
@@ -413,7 +450,8 @@
     renderHomeCatalog,
     resolveDayFromHash,
     switchDay,
-    syncReactionsForAuth
+    syncReactionsForAuth,
+    syncProgressForAuth
   };
 
   // Exponer funciones usadas desde atributos del DOM

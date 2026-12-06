@@ -415,6 +415,37 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true, deletedId: commentId });
   }
 
+  // --- PROGRESO DE MISIONES POR USUARIO ---
+  if (req.method === 'GET' && pathname === '/api/progress') {
+    const user = getSessionUser(req);
+    if (!user) {
+      return sendJson(res, 200, { ok: true, authenticated: false, completedDays: [] });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      authenticated: true,
+      completedDays: db.getUserProgress(user.id)
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/progress') {
+    const user = getSessionUser(req);
+    if (!user) {
+      return sendJson(res, 401, { ok: false, error: 'Inicia sesión para guardar tu progreso en tu cuenta.' });
+    }
+    try {
+      const body = await readJsonBody(req);
+      const day = parseArticleDay(body.day);
+      if (!day) {
+        return sendJson(res, 400, { ok: false, error: 'Día de misión inválido.' });
+      }
+      const completedDays = db.markUserDayCompleted(user.id, day);
+      return sendJson(res, 200, { ok: true, completedDays });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: 'Solicitud inválida.' });
+    }
+  }
+
   // --- REACCIONES (1 POR USUARIO AUTENTICADO Y ARTÍCULO) ---
   if (req.method === 'GET' && pathname === '/api/reactions') {
     const day = parseArticleDay(urlObj.searchParams.get('day'));

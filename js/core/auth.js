@@ -21,6 +21,9 @@
     if (App.blog && typeof App.blog.syncReactionsForAuth === 'function') {
       App.blog.syncReactionsForAuth();
     }
+    if (App.blog && typeof App.blog.syncProgressForAuth === 'function') {
+      App.blog.syncProgressForAuth();
+    }
   }
 
   function renderHeaderAuth() {

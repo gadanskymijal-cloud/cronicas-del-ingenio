@@ -9,6 +9,7 @@
   const LOCAL_SUBSCRIBERS_KEY = 'cronicas_ingenio_subscribers_v1';
   const LOCAL_COMMENTS_KEY = 'cronicas_ingenio_comments_v1';
   const LOCAL_REACTIONS_KEY = 'cronicas_ingenio_reactions_v1';
+  const LOCAL_USER_PROGRESS_KEY = 'cronicas_ingenio_user_progress_v1';
   const FALLBACK_ADMIN_KEY = 'ingenio-admin';
 
   let backendAvailable = null;
@@ -362,6 +363,54 @@
     }
   }
 
+  // --- PROGRESO DE MISIONES POR USUARIO ---
+  async function fetchProgress() {
+    try {
+      const data = await requestJson('/api/progress');
+      return {
+        authenticated: Boolean(data.authenticated),
+        completedDays: Array.isArray(data.completedDays) ? data.completedDays : [],
+        storage: 'sqlite'
+      };
+    } catch (err) {
+      backendAvailable = false;
+      const localUser = readLocalJson(LOCAL_SESSION_KEY, null);
+      if (!localUser) {
+        return { authenticated: false, completedDays: [], storage: 'local' };
+      }
+      const map = readLocalJson(LOCAL_USER_PROGRESS_KEY, {});
+      const list = Array.isArray(map[String(localUser.id)]) ? map[String(localUser.id)] : [];
+      return { authenticated: true, completedDays: list, storage: 'local' };
+    }
+  }
+
+  async function saveCompletedDay(day) {
+    try {
+      const data = await requestJson('/api/progress', {
+        method: 'POST',
+        body: JSON.stringify({ day })
+      });
+      return {
+        completedDays: Array.isArray(data.completedDays) ? data.completedDays : [day],
+        storage: 'sqlite'
+      };
+    } catch (err) {
+      if (err.isApiError) throw err;
+      backendAvailable = false;
+      const localUser = readLocalJson(LOCAL_SESSION_KEY, null);
+      if (!localUser) {
+        return { completedDays: [day], storage: 'local' };
+      }
+      const map = readLocalJson(LOCAL_USER_PROGRESS_KEY, {});
+      const uid = String(localUser.id);
+      const set = new Set(Array.isArray(map[uid]) ? map[uid] : []);
+      set.add(day);
+      map[uid] = [...set].sort((a, b) => a - b);
+      writeLocalJson(LOCAL_USER_PROGRESS_KEY, map);
+      return { completedDays: map[uid], storage: 'local' };
+    }
+  }
+
   // --- REACCIONES POR ARTÍCULO (1 POR USUARIO AUTENTICADO) ---
   function computeLocalReactions(day, userMap, userId) {
     const dayMap = userMap[day] || {};
@@ -456,6 +505,8 @@
     postComment,
     likeComment,
     deleteComment,
+    fetchProgress,
+    saveCompletedDay,
     fetchReactions,
     sendReaction
   };
