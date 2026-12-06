@@ -256,6 +256,22 @@
     document.getElementById('metaReadTime').textContent = m.readTime;
     document.getElementById('articleSourcesList').innerHTML = m.sources.map(s => `<li>${s}</li>`).join('');
 
+    // Bloque "En tu vida diaria hoy" (legado moderno de la tecnología)
+    const todayIntroEl = document.getElementById('articleTodayIntro');
+    const todayGridEl = document.getElementById('articleTodayGrid');
+    if (todayIntroEl) todayIntroEl.textContent = m.todayIntro || '';
+    if (todayGridEl) {
+      todayGridEl.innerHTML = (m.todayImpact || []).map(item => `
+        <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="text-lg" aria-hidden="true">${item.icon}</span>
+            <h3 class="font-display font-bold text-sm text-lab-cyan">${item.title}</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${item.desc}</p>
+        </div>
+      `).join('');
+    }
+
     const fb = document.getElementById('copyLinkFeedback');
     if (fb) fb.classList.add('hidden');
 
