@@ -148,24 +148,29 @@ function toSqlUtc(date) {
 }
 
 // --- FUNCIONES DE AUTENTICACIÓN Y VERIFICACIÓN DE CORREO ---
-function registerUser(name, email, password) {
+function registerUser(name, email, password, autoVerify = false) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const existing = queryGet(
     'SELECT id, name, email, password_hash, email_verified, role, created_at FROM users WHERE email = ?',
     normalizedEmail
   );
   const passwordHash = hashPassword(password);
+  const verifiedFlag = autoVerify ? 1 : 0;
 
   if (existing) {
     if (existing.email_verified) {
       throw new Error('EMAIL_EXISTS');
     }
     queryRun(
-      'UPDATE users SET name = ?, password_hash = ? WHERE id = ? AND email_verified = 0',
+      'UPDATE users SET name = ?, password_hash = ?, email_verified = ? WHERE id = ? AND email_verified = 0',
       name,
       passwordHash,
+      verifiedFlag,
       existing.id
     );
+    if (autoVerify) {
+      queryRun('DELETE FROM verification_codes WHERE user_id = ?', existing.id);
+    }
     return queryGet(
       'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
       existing.id
@@ -173,15 +178,25 @@ function registerUser(name, email, password) {
   }
 
   const result = queryRun(
-    'INSERT INTO users (name, email, password_hash, email_verified, role) VALUES (?, ?, ?, 0, ?)',
+    'INSERT INTO users (name, email, password_hash, email_verified, role) VALUES (?, ?, ?, ?, ?)',
     name,
     normalizedEmail,
     passwordHash,
+    verifiedFlag,
     'reader'
   );
   return queryGet(
     'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
     Number(result.lastInsertRowid)
+  );
+}
+
+function markUserVerifiedById(userId) {
+  queryRun('UPDATE users SET email_verified = 1 WHERE id = ?', userId);
+  queryRun('DELETE FROM verification_codes WHERE user_id = ?', userId);
+  return queryGet(
+    'SELECT id, name, email, email_verified, role, created_at FROM users WHERE id = ?',
+    userId
   );
 }
 
@@ -472,6 +487,7 @@ module.exports = {
   db,
   DB_PATH,
   registerUser,
+  markUserVerifiedById,
   findUserByEmailPublic,
   issueVerificationCode,
   verifyEmailCode,

@@ -153,7 +153,20 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 400, { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' });
       }
 
-      const user = db.registerUser(name, email, password);
+      const emailVerificationEnabled = mailer.getMailerMode() !== 'console';
+      const user = db.registerUser(name, email, password, !emailVerificationEnabled);
+
+      // Si no hay proveedor de correo real configurado (Brevo/Resend), activa y entra directo
+      if (!emailVerificationEnabled) {
+        const { token } = db.createSession(user.id);
+        return sendJson(
+          res,
+          201,
+          { ok: true, requiresVerification: false, user },
+          { 'Set-Cookie': buildSessionCookie(token) }
+        );
+      }
+
       const { code } = db.issueVerificationCode(user.id, false);
       const sent = await mailer.sendVerificationCode({
         toEmail: user.email,
@@ -169,13 +182,13 @@ async function handleApi(req, res, urlObj) {
       });
     } catch (err) {
       if (err.message === 'EMAIL_EXISTS') {
-        return sendJson(res, 409, { ok: false, error: 'Ese correo ya tiene una cuenta verificada. Inicia sesión.' });
+        return sendJson(res, 409, { ok: false, error: 'Ese correo ya tiene una cuenta registrada. Inicia sesión.' });
       }
       const code = err.message === 'BODY_TOO_LARGE' ? 413 : 500;
       const isBadReq = err.message === 'INVALID_JSON';
       return sendJson(res, isBadReq ? 400 : code, {
         ok: false,
-        error: isBadReq ? 'Solicitud inválida.' : (err.message || 'No se pudo enviar el correo de verificación.')
+        error: isBadReq ? 'Solicitud inválida.' : (err.message || 'No se pudo completar el registro.')
       });
     }
   }
@@ -268,33 +281,39 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 401, { ok: false, error: 'Correo o contraseña incorrectos.' });
       }
 
-      if (!user.email_verified) {
-        let delivery = mailer.getMailerMode();
-        try {
-          const { code } = db.issueVerificationCode(user.id, true);
-          const sent = await mailer.sendVerificationCode({
-            toEmail: user.email,
-            toName: user.name,
-            code
+      let activeUser = user;
+      if (!activeUser.email_verified) {
+        const emailVerificationEnabled = mailer.getMailerMode() !== 'console';
+        if (!emailVerificationEnabled) {
+          activeUser = db.markUserVerifiedById(activeUser.id);
+        } else {
+          let delivery = mailer.getMailerMode();
+          try {
+            const { code } = db.issueVerificationCode(activeUser.id, true);
+            const sent = await mailer.sendVerificationCode({
+              toEmail: activeUser.email,
+              toName: activeUser.name,
+              code
+            });
+            delivery = sent.delivery;
+          } catch (cooldownErr) {
+            // Si ya se había enviado hace menos de 30s, el código anterior sigue vigente
+          }
+          return sendJson(res, 403, {
+            ok: false,
+            requiresVerification: true,
+            email: activeUser.email,
+            delivery,
+            error: 'Tu correo aún no está verificado. Ingresa el código de 6 dígitos que enviamos.'
           });
-          delivery = sent.delivery;
-        } catch (cooldownErr) {
-          // Si ya se había enviado hace menos de 30s, el código anterior sigue vigente
         }
-        return sendJson(res, 403, {
-          ok: false,
-          requiresVerification: true,
-          email: user.email,
-          delivery,
-          error: 'Tu correo aún no está verificado. Ingresa el código de 6 dígitos que enviamos.'
-        });
       }
 
-      const { token } = db.createSession(user.id);
+      const { token } = db.createSession(activeUser.id);
       return sendJson(
         res,
         200,
-        { ok: true, user },
+        { ok: true, user: activeUser },
         { 'Set-Cookie': buildSessionCookie(token) }
       );
     } catch (err) {

@@ -65,12 +65,10 @@
     }
 
     if (deliveryHint) {
-      if (delivery === 'console') {
-        deliveryHint.textContent = 'Modo pruebas local: mira el código de 6 dígitos en la terminal donde corre npm start.';
-      } else if (delivery === 'local-demo' && demoCode) {
-        deliveryHint.textContent = `Modo demo sin servidor — tu código de prueba es: ${demoCode}`;
+      if (delivery === 'local-demo' && demoCode) {
+        deliveryHint.textContent = `Modo sin servidor — tu código es: ${demoCode}`;
       } else {
-        deliveryHint.textContent = 'Revisa tu bandeja de entrada (o spam). El código expira en 10 minutos.';
+        deliveryHint.textContent = 'Revisa tu bandeja de entrada (o carpeta de spam). El código expira en 10 minutos.';
       }
     }
 
@@ -103,11 +101,11 @@
     if (tabReg) tabReg.className = isReg ? actCls : idlCls;
     if (nameGroup) nameGroup.classList.toggle('hidden', !isReg);
     if (nameInput) nameInput.required = isReg;
-    if (submitBtn) submitBtn.textContent = isReg ? 'ENVIAR CÓDIGO DE VERIFICACIÓN' : 'INICIAR SESIÓN';
+    if (submitBtn) submitBtn.textContent = isReg ? 'CREAR CUENTA Y ENTRAR' : 'INICIAR SESIÓN';
     if (subtitle) {
       subtitle.textContent = isReg
-        ? 'Te enviaremos un código de 6 dígitos a tu correo para confirmar tu identidad.'
-        : 'Inicia sesión con tu cuenta verificada para comentar y reaccionar.';
+        ? 'Crea una cuenta gratuita para comentar y reaccionar en cada crónica.'
+        : 'Inicia sesión con tu cuenta para comentar y reaccionar.';
     }
     if (feedback) {
       feedback.textContent = '';
@@ -166,7 +164,7 @@
 
     feedback.classList.remove('hidden', 'text-lab-danger', 'text-lab-emerald');
     feedback.classList.add('text-slate-400');
-    feedback.textContent = authMode === 'register' ? 'Enviando código de verificación...' : 'Verificando credenciales...';
+    feedback.textContent = authMode === 'register' ? 'Creando cuenta...' : 'Verificando credenciales...';
     if (submitBtn) submitBtn.disabled = true;
 
     try {

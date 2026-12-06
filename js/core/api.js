@@ -88,30 +88,30 @@
         dup.isApiError = true;
         throw dup;
       }
-      const demoCode = String(Math.floor(100000 + Math.random() * 900000));
       const encoded = btoa(unescape(encodeURIComponent(password)));
-      if (existing) {
-        existing.name = name.trim();
-        existing.password = encoded;
-        existing.otp = demoCode;
+      let activeUser = existing;
+      if (activeUser) {
+        activeUser.name = name.trim();
+        activeUser.password = encoded;
+        activeUser.email_verified = true;
       } else {
-        users.push({
+        activeUser = {
           id: Date.now(),
           name: name.trim(),
           email: normalized,
           password: encoded,
-          email_verified: false,
-          otp: demoCode,
+          email_verified: true,
           role: 'reader'
-        });
+        };
+        users.push(activeUser);
       }
       writeLocalJson(LOCAL_USERS_KEY, users);
+      const safeUser = { id: activeUser.id, name: activeUser.name, email: activeUser.email, role: activeUser.role };
+      writeLocalJson(LOCAL_SESSION_KEY, safeUser);
       return {
         ok: true,
-        requiresVerification: true,
-        email: normalized,
-        delivery: 'local-demo',
-        demoCode,
+        requiresVerification: false,
+        user: safeUser,
         storage: 'local'
       };
     }
