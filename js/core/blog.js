@@ -254,7 +254,6 @@
     document.getElementById('metaCategory').textContent = m.category;
     document.getElementById('metaDate').textContent = `Publicado · ${m.date}`;
     document.getElementById('metaReadTime').textContent = m.readTime;
-    document.getElementById('articleSourcesList').innerHTML = m.sources.map(s => `<li>${s}</li>`).join('');
 
     // Bloque "En tu vida diaria hoy" (legado moderno de la tecnología)
     const todayIntroEl = document.getElementById('articleTodayIntro');
