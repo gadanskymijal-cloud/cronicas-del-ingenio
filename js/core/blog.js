@@ -21,28 +21,16 @@
     return activeDay;
   }
 
-  function loadGuestProgress() {
-    const next = new Set();
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const arr = JSON.parse(raw);
-        if (Array.isArray(arr)) {
-          arr.filter(n => n >= 1 && n <= App.TOTAL_DAYS).forEach(n => next.add(n));
-        }
-      }
-    } catch (e) {}
-    return next;
-  }
-
   function loadProgress() {
-    completedDays = loadGuestProgress();
+    completedDays = new Set();
+    // Limpiar progreso antiguo de invitado en localStorage para que sin sesión no persista
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
   }
 
   async function syncProgressForAuth() {
     const user = App.auth ? App.auth.getUser() : null;
     if (!user) {
-      completedDays = loadGuestProgress();
+      completedDays = new Set();
       updateNavStyles();
       renderHomeCatalog();
       return;
@@ -65,13 +53,10 @@
     const isNew = !completedDays.has(day);
     completedDays.add(day);
 
+    // Solo persiste de forma permanente si hay sesión iniciada
     const user = App.auth ? App.auth.getUser() : null;
     if (user && App.api && typeof App.api.saveCompletedDay === 'function') {
       App.api.saveCompletedDay(day).catch(() => {});
-    } else {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedDays]));
-      } catch (e) {}
     }
 
     if (isNew) {
@@ -373,10 +358,10 @@
   }
 
   function updateNavStyles() {
-    const actD = 'px-2.5 py-1.5 rounded-lg font-mono text-xs font-semibold bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 transition cursor-pointer';
-    const idlD = 'px-2.5 py-1.5 rounded-lg font-mono text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent hover:border-slate-700 transition cursor-pointer';
-    const actM = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 shrink-0 cursor-pointer';
-    const idlM = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold text-slate-300 bg-slate-900/70 border border-slate-800 shrink-0 cursor-pointer';
+    const actD = 'px-2 py-1.5 rounded-lg font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 transition cursor-pointer';
+    const idlD = 'px-2 py-1.5 rounded-lg font-mono text-[11px] font-semibold whitespace-nowrap shrink-0 text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent hover:border-slate-700 transition cursor-pointer';
+    const actM = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold whitespace-nowrap bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 shrink-0 cursor-pointer';
+    const idlM = 'px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold whitespace-nowrap text-slate-300 bg-slate-900/70 border border-slate-800 shrink-0 cursor-pointer';
 
     for (let d = 0; d <= App.TOTAL_DAYS; d++) {
       const done = d > 0 && completedDays.has(d);
