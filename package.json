@@ -1,0 +1,13 @@
+{
+  "name": "cronicas-del-ingenio",
+  "version": "1.0.0",
+  "description": "Blog interactivo de historia y tecnología con mini base de datos SQLite local para comentarios, correos y reacciones.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "inspect-db": "node backend/inspect-db.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

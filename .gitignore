@@ -1,0 +1,11 @@
+# Variables privadas (claves de correo y clave de moderador)
+.env
+
+# Base de datos local con usuarios, correos y comentarios (protege privacidad en GitHub)
+data/blog.db
+data/blog.db-shm
+data/blog.db-wal
+
+# Archivos de sistema y editores
+.DS_Store
+Thumbs.db

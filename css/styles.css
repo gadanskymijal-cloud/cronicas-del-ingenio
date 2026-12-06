@@ -1,0 +1,100 @@
+/* =========================================================================
+   CRÓNICAS DEL INGENIO — ESTILOS GLOBALES
+   ========================================================================= */
+
+:root {
+  --bg-deep: #080B10;
+  --panel-bg: #0F1520;
+  --neon-cyan: #00F0B5;
+  --neon-emerald: #10B981;
+  --neon-amber: #FF9F1C;
+  --neon-red: #FF4D6D;
+}
+
+body {
+  background-color: var(--bg-deep);
+  color: #E2E8F0;
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+}
+
+/* Cuadrícula técnica de fondo */
+.tech-grid {
+  background-image:
+    linear-gradient(to right, rgba(0, 240, 181, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 240, 181, 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/* Paneles Glassmorphism */
+.glass-panel {
+  background: rgba(15, 21, 32, 0.74);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.glass-panel-cyan {
+  background: rgba(11, 22, 32, 0.80);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(0, 240, 181, 0.25);
+  box-shadow: 0 0 28px rgba(0, 240, 181, 0.08), 0 12px 36px rgba(0, 0, 0, 0.5);
+}
+
+/* Brillos neón */
+.glow-cyan {
+  box-shadow: 0 0 16px rgba(0, 240, 181, 0.42);
+}
+
+.text-glow-cyan {
+  text-shadow: 0 0 14px rgba(0, 240, 181, 0.5);
+}
+
+.text-glow-amber {
+  text-shadow: 0 0 14px rgba(255, 159, 28, 0.5);
+}
+
+/* Teclas mecánicas interactivas */
+.keycap-btn {
+  box-shadow: 0 4px 0 rgba(0, 240, 181, 0.35), 0 0 16px rgba(0, 240, 181, 0.25);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+}
+
+.keycap-btn:active,
+.keycap-btn.is-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 240, 181, 0.35), 0 0 20px rgba(0, 240, 181, 0.5);
+}
+
+/* Animación de giro de rotor */
+@keyframes rotorPop {
+  0% {
+    transform: scaleY(0.78);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.rotor-pop {
+  animation: rotorPop 0.15s ease-out;
+}
+
+/* Ocultar barra de scroll en navegación horizontal */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Accesibilidad: foco visible con teclado */
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+}

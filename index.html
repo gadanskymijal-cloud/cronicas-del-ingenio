@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="es" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crónicas del Ingenio — Blog Interactivo de Historia y Tecnología</title>
+  <meta name="description" content="Blog interactivo de divulgación científica y tecnológica: 7 historias reales de ingeniería que cambiaron el mundo, con micro-laboratorios y simulaciones rápidas.">
+  <meta property="og:title" content="Crónicas del Ingenio — Blog Interactivo">
+  <meta property="og:description" content="De Enigma a las Computadoras Cuánticas: lee la historia real y pon a prueba cada invento en tu navegador.">
+  <meta property="og:type" content="website">
+
+  <!-- Tailwind CSS CDN + Configuración del tema -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/config/tailwind-config.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Estilos globales -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="tech-grid min-h-screen relative selection:bg-lab-cyan/25 selection:text-lab-cyan">
+
+  <!-- Canvas de fondo animado -->
+  <canvas id="bgCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0" aria-hidden="true"></canvas>
+
+  <!-- CABECERA FIJA DEL BLOG -->
+  <header class="sticky top-0 z-50 bg-[#080B10]/85 backdrop-blur-md border-b border-slate-800/80">
+    <!-- Barra de progreso de lectura -->
+    <div class="w-full h-[3px] bg-slate-900">
+      <div id="readingProgress" class="h-full w-0 bg-lab-cyan glow-cyan transition-all duration-100"></div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Marca (vuelve a Portada del Blog) -->
+      <button type="button" onclick="switchDay(0)" class="flex items-center gap-2.5 shrink-0 group cursor-pointer">
+        <span class="w-2.5 h-2.5 rounded-full bg-lab-cyan glow-cyan"></span>
+        <span class="font-display font-bold text-sm sm:text-base tracking-wider text-white group-hover:text-lab-cyan transition-colors">
+          CRÓNICAS DEL INGENIO
+        </span>
+      </button>
+
+      <!-- Navegación Desktop (generada dinámicamente) -->
+      <nav id="desktopNav" class="hidden xl:flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="Navegación del blog"></nav>
+
+      <!-- Progreso de temporada + Cuenta + Audio -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="seasonProgressText" class="hidden sm:inline-flex items-center px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-semibold bg-slate-900/90 border border-slate-800 text-lab-emerald">
+          0/7 MISIONES
+        </span>
+        <button type="button" id="headerAuthLoginBtn" onclick="openAuthModal('login')"
+          class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-lab-cyan/15 border border-lab-cyan/45 text-lab-cyan hover:bg-lab-cyan/25 transition cursor-pointer">
+          <span>👤</span>
+          <span>ENTRAR</span>
+        </button>
+        <div id="headerAuthUserBox" class="hidden flex items-center gap-1.5 pl-2 pr-1.5 py-1 rounded-lg bg-slate-900/90 border border-lab-cyan/35 font-mono text-xs">
+          <span id="headerUserAvatar" class="w-5 h-5 rounded-full bg-lab-cyan/20 text-lab-cyan flex items-center justify-center text-[10px] font-bold">U</span>
+          <span id="headerUserName" class="hidden md:inline text-white max-w-[96px] truncate">Usuario</span>
+          <button type="button" onclick="logoutUser()" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-lab-danger/20 hover:text-lab-danger text-slate-400 text-[10px] transition cursor-pointer" title="Cerrar sesión">
+            Salir
+          </button>
+        </div>
+        <button type="button" id="audioToggleBtn" onclick="toggleAudio()" aria-pressed="false"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono text-xs font-medium bg-slate-900/90 border border-slate-700 text-slate-300 hover:border-lab-cyan/60 hover:text-lab-cyan transition cursor-pointer">
+          <span id="audioDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="audioLabel">SONIDO: OFF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegación Móvil / Tablet (generada dinámicamente) -->
+    <nav id="mobileNav" class="xl:hidden border-t border-slate-800/70 px-4 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Navegación móvil del blog"></nav>
+  </header>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <main class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-10 pb-20">
+
+    <!-- ===================================================================== -->
+    <!-- PORTADA DEL BLOG (ÍNDICE, BUSCADOR, FILTROS, AUTOR Y NEWSLETTER)      -->
+    <!-- ===================================================================== -->
+    <section id="view-home" class="space-y-12">
+      <!-- Hero Editorial -->
+      <div class="space-y-5 pb-8 border-b border-slate-800/80">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span class="px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/35 font-semibold">BLOG INTERACTIVO DE INGENIERÍA</span>
+          <span class="text-slate-400">TEMPORADA 01 · 7 ARTÍCULOS PUBLICADOS</span>
+        </div>
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          Historias reales donde una máquina <span class="text-lab-cyan text-glow-cyan">cambió la historia</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          Cada artículo explica sin tecnicismos cómo nació un invento decisivo —desde Bletchley Park hasta la computación cuántica— y te deja probarlo en vivo con simulaciones rápidas de unos segundos.
+        </p>
+      </div>
+
+      <!-- Buscador y Filtros por Categoría -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3">
+          <div class="relative flex-1">
+            <input id="blogSearchInput" type="search" oninput="renderHomeCatalog()"
+              placeholder="Buscar artículo (ej. Turing, Luna, reactor, internet, cuántica...)"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-lab-cyan focus:outline-none text-sm text-white placeholder-slate-500 font-sans">
+          </div>
+          <button type="button" onclick="switchDay(1)"
+            class="px-5 py-3 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold glow-cyan transition cursor-pointer shrink-0">
+            EMPEZAR DESDE EL DÍA 01 →
+          </button>
+        </div>
+
+        <div id="categoryFilterBar" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Grilla de Artículos (generada dinámicamente) -->
+      <div id="homeArticlesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+      <!-- Acerca del Blog + Suscripción Newsletter -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 pt-4">
+        <div class="lg:col-span-3 glass-panel rounded-2xl p-6 space-y-3">
+          <span class="font-mono text-xs text-lab-amber font-semibold uppercase tracking-wider">Sobre este blog</span>
+          <h2 class="font-display font-bold text-2xl text-white">Divulgación sin barreras</h2>
+          <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <strong>Crónicas del Ingenio</strong> nació con una regla simple: cualquier persona debería poder entender cómo funciona un radar, un reactor o un qubit en menos de cinco minutos, tocando los controles reales en lugar de leer fórmulas abstractas.
+          </p>
+        </div>
+
+        <form id="newsletterForm" onsubmit="handleNewsletterSubmit(event)" class="lg:col-span-2 glass-panel-cyan rounded-2xl p-6 flex flex-col justify-between gap-4">
+          <div class="space-y-1.5">
+            <span class="font-mono text-xs text-lab-cyan font-semibold uppercase tracking-wider">Temporada 02 · Aviso</span>
+            <h3 class="font-display font-bold text-xl text-white">Recibe los próximos capítulos</h3>
+            <p class="text-xs text-slate-400">Sin spam. Solo un correo cuando publiquemos la siguiente crónica interactiva.</p>
+          </div>
+          <div class="space-y-2.5">
+            <input id="newsletterEmail" type="email" required placeholder="tu@correo.com"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-xs text-white font-mono">
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold transition cursor-pointer">
+              SUSCRIBIRME AL BLOG
+            </button>
+            <p id="newsletterMsg" class="hidden font-mono text-[11px] text-lab-emerald"></p>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- BARRA EDITORIAL DE METADATOS (visible dentro de cada artículo) -->
+    <div id="articleMetaBar" class="hidden mb-8 glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <button type="button" onclick="switchDay(0)" class="font-mono text-xs font-semibold text-lab-cyan hover:underline cursor-pointer">
+        ← Volver a la Portada
+      </button>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 font-mono text-[11px] text-slate-400">
+        <span id="metaCategory" class="px-2 py-0.5 rounded bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30 font-semibold">Categoría</span>
+        <span id="metaDate">Publicado · Dic 2026</span>
+        <span>·</span>
+        <span id="metaReadTime" class="text-slate-200">4 min lectura</span>
+        <span class="hidden sm:inline">·</span>
+        <span class="hidden sm:inline text-slate-300">Por Crónicas del Ingenio</span>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 01 (1940s): LA MÁQUINA ENIGMA — BARRACÓN 8                        -->
+    <!-- ===================================================================== -->
+    <section id="view-day-1" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          Cómo una sola mente rompió el código secreto de la <span class="text-lab-cyan text-glow-cyan">Alemania nazi</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          En plena Segunda Guerra Mundial, cualquiera con una radio podía escuchar las órdenes de los submarinos alemanes. El verdadero desafío era descifrar una máquina que cambiaba sus reglas con cada tecla presionada.
+        </p>
+      </div>
+
+      <!-- Acto I -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-danger/15 text-lab-danger border border-lab-danger/30">ACTO I</span>
+          <span class="font-mono text-xs text-slate-400 uppercase tracking-widest">Atlántico Norte · 1940</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">El silencio del Atlántico</h2>
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
+          <div class="lg:col-span-3 space-y-4 text-slate-300 leading-relaxed">
+            <p>Las estaciones británicas captaban cada noche las transmisiones de los submarinos <strong class="text-white">U-Boots</strong>, pero las letras parecían ruido puro. Justo a medianoche, los operadores alemanes cambiaban los ajustes diarios y todo volvía a empezar desde cero.</p>
+            <p>En la mansión secreta de <strong class="text-white">Bletchley Park</strong>, el matemático <strong class="text-lab-amber">Alan Turing</strong> entendió que nadie podía probar 158 trillones de combinaciones a mano: había que encontrar una falla lógica dentro de la propia máquina.</p>
+          </div>
+          <div class="lg:col-span-2 glass-panel-cyan rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-700/70 pb-3 mb-4">
+                <span class="font-mono text-[11px] text-lab-cyan flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-lab-cyan"></span> RADIO INTERCEPTADA
+                </span>
+                <span class="font-mono text-[10px] text-slate-400">4.82 MHz</span>
+              </div>
+              <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 font-mono text-lg sm:text-xl tracking-[0.22em] text-lab-amber text-glow-amber text-center">
+                FQYGVF SZXAJ
+              </div>
+            </div>
+            <div class="mt-4 flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <span>BARRACÓN 8</span>
+              <span class="text-lab-amber">SIN DESCIFRAR</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acto II & III: Micro-laboratorios -->
+      <div class="space-y-8">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO II &amp; III</span>
+          <span class="font-mono text-xs text-slate-400 uppercase tracking-widest">Los dos secretos de Enigma</span>
+        </div>
+
+        <!-- Micro-lab 1: Tecla A -->
+        <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+          <h3 class="font-display font-bold text-2xl text-white">1. Rotores móviles: la misma tecla da letras distintas</h3>
+          <p class="text-slate-300 leading-relaxed">Cada vez que pulsabas una tecla, una rueda cableada giraba un paso. Prueba pulsar la tecla <strong class="text-lab-cyan">A</strong> varias veces:</p>
+          <div class="bg-[#06090E] border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="flex items-end gap-4">
+              <div class="flex flex-col items-center gap-1.5">
+                <span class="font-mono text-[10px] uppercase text-slate-400">Pulsar tecla A</span>
+                <button type="button" id="btnPressA" onclick="triggerKeyA()" class="keycap-btn w-14 h-14 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/70 text-lab-cyan font-mono font-bold text-2xl flex items-center justify-center cursor-pointer">A</button>
+              </div>
+              <div class="text-center">
+                <span class="block font-mono text-[10px] text-slate-400 mb-1.5">ROTOR</span>
+                <div id="miniRotorVal" class="w-14 h-14 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center font-mono text-xl font-bold text-lab-amber">01</div>
+              </div>
+              <div class="text-center">
+                <span class="block font-mono text-[10px] text-slate-400 mb-1.5">SALIDA</span>
+                <div id="miniOutputLetter" class="w-14 h-14 rounded-xl bg-slate-900 border border-lab-cyan/40 flex items-center justify-center font-mono text-2xl font-bold text-lab-cyan">—</div>
+              </div>
+            </div>
+            <div id="keyAHistory" class="flex flex-wrap gap-1.5 font-mono text-xs text-slate-400 max-w-xs">
+              <span class="text-slate-500">Pulsa A para ver el giro...</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Micro-lab 2: Deslizador de Crib -->
+        <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+          <h3 class="font-display font-bold text-2xl text-white">2. La falla del reflector (E ≠ E) y el Crib</h3>
+          <p class="text-slate-300 leading-relaxed">Enigma jamás podía cifrar una letra por sí misma. Desliza <code class="font-mono text-lab-amber font-bold">ALERTA</code> hasta hallar la única posición sin colisiones (<strong class="text-lab-cyan">Posición 08 / 12</strong>):</p>
+          <div class="bg-[#06090E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="cribPositionText" class="font-mono text-xs text-slate-400">POSICIÓN 01 / 12</span>
+              <span id="cribStatusBadge" class="px-3 py-1 rounded-full font-mono text-xs font-semibold bg-lab-danger/15 text-lab-danger border border-lab-danger/40">COLISIÓN IMPOSIBLE</span>
+            </div>
+            <div class="overflow-x-auto pb-1">
+              <div class="min-w-[540px] space-y-2">
+                <div id="cribCipherRow" class="grid gap-1" style="grid-template-columns: repeat(17, minmax(26px, 1fr));"></div>
+                <div id="cribWordRow" class="grid gap-1" style="grid-template-columns: repeat(17, minmax(26px, 1fr));"></div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" onclick="shiftCrib(-1)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">← IZQ</button>
+              <button type="button" onclick="shiftCrib(1)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">DER →</button>
+              <input id="cribSlider" type="range" min="0" max="11" value="0" oninput="setCribPosition(parseInt(this.value, 10))" class="flex-1 min-w-[140px] accent-[#00F0B5] cursor-pointer" aria-label="Posición del crib">
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Acto IV: Minijuego Rápido Enigma -->
+      <div class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+            <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA</span>
+          </div>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Puesto de Escucha Barracón 8</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Gira los 3 rotores rápidos (<code class="text-white">0–6</code>) guiándote por el LED verde de cada rueda hasta revelar el mensaje oculto.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+            <div class="flex items-center gap-2.5 font-mono text-xs sm:text-sm font-semibold text-lab-cyan">
+              <span id="consoleStatusDot" class="w-2.5 h-2.5 rounded-full bg-lab-amber"></span>
+              SIMULADOR ENIGMA · CLAVE RÁPIDA
+            </div>
+            <span id="consoleStatusBadge" class="px-3 py-1 rounded-full font-mono text-xs font-semibold bg-lab-amber/15 text-lab-amber border border-lab-amber/30">ENCRIPTADO</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 3 Rotores rápidos (0..6) con LED de sintonía -->
+            <div class="bg-[#06090E] border border-slate-800 rounded-2xl p-5 flex items-center justify-around gap-3">
+              <div class="flex flex-col items-center gap-2">
+                <div class="flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                  <span id="rotorLed0" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span> ROTOR I
+                </div>
+                <button type="button" onclick="changeRotor(0, 1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▲</button>
+                <div id="rotorVal0" class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-2xl font-bold text-white">0</div>
+                <button type="button" onclick="changeRotor(0, -1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▼</button>
+              </div>
+              <div class="flex flex-col items-center gap-2">
+                <div class="flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                  <span id="rotorLed1" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span> ROTOR II
+                </div>
+                <button type="button" onclick="changeRotor(1, 1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▲</button>
+                <div id="rotorVal1" class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-2xl font-bold text-white">0</div>
+                <button type="button" onclick="changeRotor(1, -1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▼</button>
+              </div>
+              <div class="flex flex-col items-center gap-2">
+                <div class="flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                  <span id="rotorLed2" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span> ROTOR III
+                </div>
+                <button type="button" onclick="changeRotor(2, 1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▲</button>
+                <div id="rotorVal2" class="w-14 h-14 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-2xl font-bold text-white">0</div>
+                <button type="button" onclick="changeRotor(2, -1)" class="w-12 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-mono text-xs border border-slate-700 cursor-pointer">▼</button>
+              </div>
+            </div>
+
+            <!-- Salida y Barra de Sincronización -->
+            <div class="bg-[#06090E] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div class="text-center">
+                <span class="block font-mono text-[10px] uppercase tracking-widest text-slate-400 mb-1.5">Señal descifrada</span>
+                <div id="decodedOutput" class="font-mono text-xl sm:text-2xl font-bold tracking-[0.24em] text-slate-200 bg-slate-950 border border-slate-800 rounded-xl py-3.5 px-3">FQYGVF SZXAJ</div>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between font-mono text-xs">
+                  <span class="text-slate-400">SINCRONIZACIÓN</span>
+                  <span id="syncPercent" class="text-lab-amber font-bold">15%</span>
+                </div>
+                <div class="w-full h-3 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+                  <div id="syncBar" class="h-full w-[15%] rounded-full bg-gradient-to-r from-lab-amber to-lab-cyan transition-all duration-300"></div>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="toggleEnigmaHint()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs text-lab-amber font-semibold cursor-pointer">Pista</button>
+                <button type="button" onclick="resetEnigmaConsole()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 font-mono text-xs text-slate-300 cursor-pointer">Reiniciar</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="enigmaHintBox" class="hidden p-4 rounded-xl bg-lab-amber/10 border border-lab-amber/35 font-mono text-xs text-slate-200">
+            <strong class="text-lab-amber">PISTA DE TURING:</strong> Cada rotor se ilumina en <strong class="text-lab-emerald">verde</strong> al tocar su dígito exacto. Prueba <strong class="text-white">5 - 2 - 4</strong>.
+          </div>
+
+          <div id="declassifiedBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">EXPEDIENTE DESCLASIFICADO · CLAVE 5 - 2 - 4</span>
+            <h3 class="font-display font-bold text-xl text-white">Transmisión confirmada: ALERTA NORTE</h3>
+            <p class="text-sm text-slate-200">Romper Enigma acortó la guerra en al menos dos años y sembró las bases matemáticas de las computadoras modernas y del cifrado que hoy protege tus mensajes de WhatsApp y tarjetas bancarias.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(2)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold transition cursor-pointer">Siguiente Capítulo: 02 · El Radar →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 02 (1930s): EL RADAR — DAVENTRY & BATALLA DE INGLATERRA           -->
+    <!-- ===================================================================== -->
+    <section id="view-day-2" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          El radar: cómo aprendimos a <span class="text-lab-cyan text-glow-cyan">ver en la oscuridad</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          En 1935, el gobierno británico preguntó si las ondas de radio podían crear un "rayo de la muerte". La respuesta fue no, pero el eco invisible descubierto aquel día salvó a Londres.
+        </p>
+      </div>
+
+      <!-- Acto I -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-stretch">
+        <div class="lg:col-span-3 space-y-4 text-slate-300 leading-relaxed">
+          <p>En 1935, los nuevos bombarderos cruzaban el Canal de la Mancha en minutos, ocultos entre nubes y oscuridad. El físico <strong class="text-white">Robert Watson-Watt</strong> y su asistente <strong class="text-white">Arnold Wilkins</strong> demostraron en un campo embarrado de <strong class="text-lab-amber">Daventry</strong> que un avión metálico reflejaba las ondas de una antena de la BBC.</p>
+          <p>Aquella prueba dio origen a la red de torres <strong class="text-white">Chain Home</strong>, que otorgó a los cazas británicos 20 minutos vitales de ventaja durante la Batalla de Inglaterra.</p>
+        </div>
+        <div class="lg:col-span-2 glass-panel-cyan rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between border-b border-slate-700/70 pb-3 mb-4">
+              <span class="font-mono text-[11px] text-lab-cyan">MEMORÁNDUM SECRETO</span>
+              <span class="font-mono text-[10px] text-slate-400">FEB 1935</span>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 font-mono text-xs leading-relaxed text-lab-amber">
+              "Imposible derretir un avión con ondas de radio... pero el metal las refleja. Tal vez podamos verlos venir."
+            </div>
+          </div>
+          <span class="mt-4 font-mono text-[11px] text-slate-400">MINISTERIO DEL AIRE · REINO UNIDO</span>
+        </div>
+      </div>
+
+      <!-- Acto III: Micro-lab Pulso -->
+      <div class="space-y-6">
+        <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · EL ECO DE LA LUZ</span>
+            <span class="font-mono text-xs text-slate-400">TECLA P</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">Al medir cuántos microsegundos tarda una onda de radio en ir y volver a la velocidad de la luz, conocemos la distancia exacta del avión.</p>
+          <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 space-y-4">
+            <div class="w-full h-24 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden">
+              <canvas id="pulseMiniCanvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <button type="button" id="btnPulseP" onclick="triggerPulseLab()" class="keycap-btn w-12 h-12 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/70 text-lab-cyan font-mono font-bold text-lg cursor-pointer">P</button>
+                <span class="font-mono text-xs text-slate-300">Emitir pulso de radio</span>
+              </div>
+              <div class="flex gap-3 font-mono text-xs">
+                <div class="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-800">ECO: <strong id="pulseTimeVal" class="text-lab-amber">— µs</strong></div>
+                <div class="px-3.5 py-2 rounded-lg bg-slate-900 border border-lab-cyan/30">DISTANCIA: <strong id="pulseDistVal" class="text-lab-cyan">— km</strong></div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Acto IV: Minijuego PPI Radar 360° -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Estación Costera #2 — Intercepta los 2 escuadrones</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Haz clic o toca directamente sobre los <strong class="text-lab-danger">2 puntos rojos hostiles</strong> que se mueven hacia el centro. Ignora las nubes de tormenta ámbar.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div class="lg:col-span-7 flex justify-center">
+              <div class="w-full max-w-[340px] aspect-square rounded-full p-2 bg-[#05080D] border-2 border-slate-800 shadow-[0_0_32px_rgba(0,240,181,0.12)]">
+                <canvas id="radarCanvas" class="w-full h-full block rounded-full cursor-crosshair"></canvas>
+              </div>
+            </div>
+            <div class="lg:col-span-5 space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5">
+                  <span class="block font-mono text-[10px] text-slate-400">INTERCEPTADOS</span>
+                  <div id="radarLockedVal" class="font-mono text-2xl font-bold text-lab-cyan mt-1">0 / 2</div>
+                </div>
+                <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5">
+                  <span class="block font-mono text-[10px] text-slate-400">ESTADO</span>
+                  <div id="radarStateVal" class="font-mono text-sm font-bold text-lab-amber mt-2">LISTO</div>
+                </div>
+              </div>
+              <div id="radarFeed" class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300 min-h-[60px] flex items-center">
+                Pulsa "Activar Radar" y haz clic sobre los 2 objetivos rojos.
+              </div>
+              <button type="button" onclick="startRadarGame()" class="w-full py-3 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold glow-cyan transition cursor-pointer">
+                ACTIVAR / REINICIAR RADAR
+              </button>
+            </div>
+          </div>
+
+          <div id="radarVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">CIELO ASEGURADO · 2 / 2</span>
+            <h3 class="font-display font-bold text-xl text-white">El mito de las zanahorias</h3>
+            <p class="text-sm text-slate-200">Para ocultar a los alemanes que tenían radares nocturnos, los británicos difundieron el rumor de que sus pilotos veían de noche porque comían muchas zanahorias. Hoy el radar guía aviones comerciales, mapas de lluvia y frenos automáticos de autos.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(1)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 01 · Enigma</button>
+        <button type="button" onclick="switchDay(3)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">03 · Reactor →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 03 (1942): EL PRIMER REACTOR NUCLEAR — CHICAGO PILE-1             -->
+    <!-- ===================================================================== -->
+    <section id="view-day-3" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          Chicago Pile-1: el fuego atómico <span class="text-lab-cyan text-glow-cyan">bajo un estadio</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          El 2 de diciembre de 1942, debajo de las gradas de un estadio en el centro de Chicago, Enrico Fermi encendió la primera reacción nuclear controlada de la historia.
+        </p>
+      </div>
+
+      <!-- Acto I -->
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 space-y-4 text-slate-300 leading-relaxed">
+        <p>En absoluto secreto de guerra, un equipo liderado por el físico italiano <strong class="text-white">Enrico Fermi</strong> apiló 40.000 bloques de grafito negro y toneladas de uranio en una cancha de squash abandonada bajo las gradas del estadio Stagg Field, sin ningún muro de hormigón protector alrededor.</p>
+        <p>Por si la reacción se descontrolaba, colocaron una barra de seguridad colgando de una cuerda —la barra <strong class="text-lab-amber">ZIP</strong>— junto a un joven físico armado con un <strong class="text-white">hacha</strong> listo para cortarla, y un "escuadrón suicida" arriba con cubos de solución de cadmio para ahogar el núcleo.</p>
+      </div>
+
+      <!-- Acto III: Micro-lab Fisión -->
+      <div class="space-y-6">
+        <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · REACCIÓN EN CADENA</span>
+            <span class="font-mono text-xs text-slate-400">TECLA N</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">Cuando un neutrón golpea un átomo de uranio, este se parte y libera más neutrones. Las barras de <strong class="text-lab-amber">cadmio</strong> absorben neutrones y actúan como el freno del reactor.</p>
+          <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 space-y-4">
+            <div class="w-full h-36 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden">
+              <canvas id="fissionMiniCanvas" class="w-full h-full block"></canvas>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <button type="button" id="btnNeutronN" onclick="fireMiniNeutron()" class="keycap-btn w-12 h-12 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/70 text-lab-cyan font-mono font-bold text-lg cursor-pointer">N</button>
+                <button type="button" id="btnCadmiumToggle" onclick="toggleMiniCadmium()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 font-mono text-xs font-bold text-slate-200 transition cursor-pointer">
+                  FRENO DE CADMIO: OFF
+                </button>
+              </div>
+              <div class="font-mono text-xs text-slate-400">NEUTRONES: <strong id="miniNeutronCount" class="text-lab-cyan">0</strong></div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Acto IV: Minijuego Reactor (7s) -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA · 7 SEGUNDOS</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Consola Chicago Pile-1</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Sube o baja las barras de control (<code class="text-white">↑</code>/<code class="text-white">↓</code> o el deslizador) para sostener la potencia en la <strong class="text-lab-emerald">zona verde (40%–72%)</strong> durante 7 segundos.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-6">
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">POTENCIA</span>
+              <div id="reactorPowerVal" class="font-mono text-xl font-bold text-lab-cyan mt-1">52%</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">ESTABLE</span>
+              <div id="reactorTimerVal" class="font-mono text-xl font-bold text-lab-emerald mt-1">0.0 / 7.0s</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">BARRAS</span>
+              <div id="reactorRodVal" class="font-mono text-xl font-bold text-lab-amber mt-1">50%</div>
+            </div>
+          </div>
+
+          <div class="w-full h-44 rounded-2xl bg-[#06090E] border border-slate-800 overflow-hidden">
+            <canvas id="reactorCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="font-mono text-xs text-slate-400">INSERTAR FRENO</span>
+            <input id="reactorRodSlider" type="range" min="0" max="100" value="50" oninput="setReactorRods(parseInt(this.value, 10))" class="flex-1 min-w-[160px] accent-[#00F0B5] cursor-pointer" aria-label="Nivel de barras de control">
+            <span class="font-mono text-xs text-slate-400">EXTRAER (MÁS POTENCIA)</span>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="startReactorGame()" class="flex-1 py-3 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold glow-cyan cursor-pointer">INICIAR / REINICIAR PRUEBA</button>
+            <button type="button" onclick="triggerScram()" class="px-5 py-3 rounded-xl bg-lab-danger/20 hover:bg-lab-danger/35 border border-lab-danger/60 text-lab-danger font-mono text-xs font-bold cursor-pointer">🪓 CORTE ZIP / SCRAM</button>
+          </div>
+
+          <div id="reactorFeed" class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300">
+            Pulsa "Iniciar Prueba" y mantén la barra en la zona verde durante 7 segundos.
+          </div>
+
+          <div id="reactorVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">ARCHIVO DESCLASIFICADO · STAGG FIELD 1942</span>
+            <h3 class="font-display font-bold text-xl text-white">"El navegante italiano ha desembarcado en el Nuevo Mundo"</h3>
+            <p class="text-sm text-slate-200">Esa fue la llamada telefónica en clave que enviaron a Washington para confirmar el éxito sin que espías entendieran: <strong>"el navegante italiano"</strong> era Enrico Fermi, y el <strong>"Nuevo Mundo"</strong> era el inicio controlado de la era atómica.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(2)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 02 · Radar</button>
+        <button type="button" onclick="switchDay(4)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">04 · Caja Negra →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 04 (1950s): LA CAJA NEGRA DE AVIÓN                                -->
+    <!-- ===================================================================== -->
+    <section id="view-day-4" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          La Caja Negra: el testigo que <span class="text-lab-cyan text-glow-cyan">nunca muere</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          En los años cincuenta, los primeros aviones comerciales a reacción empezaron a desintegrarse en pleno vuelo sin dejar pistas. Un químico australiano decidió construir una memoria capaz de sobrevivir al fuego y al mar.
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 space-y-4 text-slate-300 leading-relaxed">
+        <p>En 1953, el joven científico <strong class="text-white">David Warren</strong> analizaba los misteriosos accidentes del jet británico <strong class="text-lab-amber">De Havilland Comet</strong>. Al ver una grabadora de bolsillo, pensó: si cada avión llevara una caja blindada grabando las voces de cabina y los instrumentos, nunca volveríamos a investigar a ciegas.</p>
+        <p>Aunque hoy todos la llamamos "caja negra", en realidad se pinta de <strong class="text-lab-amber">naranja brillante</strong> para encontrarla entre escombros o en el fondo del océano.</p>
+      </div>
+
+      <!-- Micro-lab Cinta Metálica -->
+      <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · GRABADOR DE CINTA METÁLICA</span>
+          <span class="font-mono text-xs text-slate-400">TECLA M</span>
+        </div>
+        <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 space-y-4">
+          <div class="w-full h-24 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden">
+            <canvas id="bbTapeCanvas" class="w-full h-full block"></canvas>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <button type="button" id="btnMarkM" onclick="markTelemetrySpike()" class="keycap-btn w-12 h-12 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/70 text-lab-cyan font-mono font-bold text-lg cursor-pointer">M</button>
+              <span class="font-mono text-xs text-slate-300">Grabar pico de presión en la cinta</span>
+            </div>
+            <span id="bbTapeStatus" class="font-mono text-xs text-lab-amber">CINTA GIRANDO · NORMAL</span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Acto IV: Laboratorio Forense Rápido (6s) -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA · 6 SEGUNDOS</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Laboratorio Forense — Vuelo 1954</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Desliza la línea de tiempo (<code class="text-white">t = 01s a 06s</code>) para encontrar el segundo exacto del fallo y selecciona la causa raíz real.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-6">
+          <div class="w-full h-44 rounded-2xl bg-[#06090E] border border-slate-800 overflow-hidden">
+            <canvas id="blackboxCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="space-y-3">
+            <div class="flex items-center justify-between font-mono text-xs">
+              <span class="text-slate-400">SEGUNDO INSPECCIONADO: <strong id="bbTimeVal" class="text-lab-cyan">t = 01s</strong></span>
+              <span id="bbLogVal" class="text-lab-amber">Ascenso estable a 9.200 m</span>
+            </div>
+            <input id="bbTimeSlider" type="range" min="1" max="6" value="1" oninput="setBlackBoxTime(parseInt(this.value, 10))" class="w-full accent-[#00F0B5] cursor-pointer" aria-label="Tiempo del vuelo">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button type="button" onclick="checkBlackBoxCause('fuel')" class="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-amber font-mono text-xs text-slate-200 text-left cursor-pointer">A) Falta de combustible en motores</button>
+            <button type="button" onclick="checkBlackBoxCause('fatigue')" class="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-cyan font-mono text-xs text-slate-200 text-left cursor-pointer">B) Fatiga del metal en ventana cuadrada (t=04s)</button>
+            <button type="button" onclick="checkBlackBoxCause('storm')" class="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-amber font-mono text-xs text-slate-200 text-left cursor-pointer">C) Impacto de rayo en tormenta</button>
+          </div>
+
+          <div id="bbFeedback" class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300">
+            Inspecciona el salto de presión en la gráfica y elige tu diagnóstico.
+          </div>
+
+          <div id="bbVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">CAUSA RAÍZ CONFIRMADA · t = 04s</span>
+            <h3 class="font-display font-bold text-xl text-white">Por qué hoy las ventanas de avión son redondas</h3>
+            <p class="text-sm text-slate-200">Las esquinas cuadradas del Comet concentraban la tensión en cada presurización hasta fracturar el fuselaje. Redondearlas y obligar a usar cajas negras convirtió la aviación en el transporte más seguro del planeta.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(3)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 03 · Reactor</button>
+        <button type="button" onclick="switchDay(5)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">05 · Apolo 11 →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 05 (1969): MISIÓN APOLO 11 — SATURNO V, DSKY Y ALUNIZAJE          -->
+    <!-- ===================================================================== -->
+    <section id="view-day-5" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          Apolo 11: del Saturno V al <span class="text-lab-cyan text-glow-cyan">Mar de la Tranquilidad</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          Llevar humanos a la Luna exigió construir el cohete más poderoso de la historia y programar una computadora con menos memoria que un control remoto moderno.
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 space-y-4 text-slate-300 leading-relaxed">
+        <p>El <strong class="text-white">Saturno V</strong> medía 110 metros y sus cinco motores F-1 quemaban toneladas de combustible por segundo para romper la gravedad terrestre. Pero el verdadero cerebro del viaje estaba en el módulo lunar: el <strong class="text-lab-cyan">Apollo Guidance Computer (AGC)</strong>.</p>
+        <p>Su equipo de software, dirigido por <strong class="text-lab-amber">Margaret Hamilton</strong>, diseñó un sistema de prioridades capaz de descartar tareas secundarias en milisegundos. A pocos metros de tocar la Luna saltó la temida <strong class="text-lab-danger">Alarma 1202</strong> por sobrecarga, y ese código salvó el alunizaje.</p>
+      </div>
+
+      <!-- Micro-lab DSKY -->
+      <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · TECLADO DSKY (VERBO / SUSTANTIVO)</span>
+        </div>
+        <div class="bg-[#06090E] border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="runDskyCmd('V16 N68')" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-lab-cyan/40 font-mono text-xs font-bold text-lab-cyan cursor-pointer">V16 N68 · Altitud</button>
+            <button type="button" onclick="runDskyCmd('V37 N64')" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-lab-amber/40 font-mono text-xs font-bold text-lab-amber cursor-pointer">V37 N64 · Aproximación</button>
+          </div>
+          <div id="dskyOutput" class="font-mono text-xs sm:text-sm text-lab-emerald bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-center">
+            DSKY LISTO · PULSA UN COMANDO
+          </div>
+        </div>
+      </article>
+
+      <!-- Acto IV: Alunizaje Intuitivo Rápido (45m) -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA · 45 METROS</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Descenso del Módulo Águila</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Mantén presionado <strong class="text-white">FRENAR</strong> (o <code class="text-white">W</code> / <code class="text-white">Espacio</code>) para aterrizar en la <strong class="text-lab-emerald">zona segura (&lt; 16 m/s)</strong>. Cuando salte la Alarma 1202, pulsa el botón rojo de rescate.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-5">
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">ALTITUD</span>
+              <div id="apAltVal" class="font-mono text-xl font-bold text-lab-cyan mt-1">45 m</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">VELOCIDAD</span>
+              <div id="apVelVal" class="font-mono text-xl font-bold text-lab-emerald mt-1">6.0 m/s</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">COMBUSTIBLE</span>
+              <div id="apFuelVal" class="font-mono text-xl font-bold text-lab-amber mt-1">100%</div>
+            </div>
+          </div>
+
+          <!-- Velocímetro visual intuitivo -->
+          <div class="space-y-1">
+            <div class="flex justify-between font-mono text-[10px] text-slate-400">
+              <span>0 m/s · ZONA SEGURA (&lt;16)</span>
+              <span class="text-lab-danger">IMPACTO (&gt;16)</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+              <div id="apSpeedBar" class="h-full w-[25%] bg-lab-emerald transition-all duration-75"></div>
+            </div>
+          </div>
+
+          <!-- Alerta 1202 de un toque -->
+          <div id="apAlarmBanner" class="hidden rounded-2xl bg-lab-danger/20 border-2 border-lab-danger p-4 flex flex-wrap items-center justify-between gap-3 animate-pulse">
+            <div class="font-mono text-xs text-white">
+              <strong class="text-lab-danger">⚠ ALARMA 1202 · CPU SOBRECARGADA:</strong> El radar secundario bloquea el guiado.
+            </div>
+            <button type="button" onclick="resolveAlarm1202()" class="px-4 py-2.5 rounded-xl bg-lab-danger hover:bg-red-500 text-white font-mono text-xs font-bold cursor-pointer">
+              ⚡ FILTRAR TAREAS (RESCATE AGC)
+            </button>
+          </div>
+
+          <div class="w-full h-52 rounded-2xl bg-[#06090E] border border-slate-800 overflow-hidden">
+            <canvas id="apolloCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="flex flex-wrap gap-3">
+            <button type="button" onclick="startApolloGame()" class="px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-mono text-xs font-bold cursor-pointer">INICIAR / REINICIAR</button>
+            <button type="button" id="btnApolloThrust" class="flex-1 py-3.5 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs sm:text-sm font-bold glow-cyan select-none touch-none cursor-pointer">
+              🔥 MANTENER PARA FRENAR (W / ESPACIO)
+            </button>
+          </div>
+
+          <div id="apFeed" class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300">
+            Pulsa "Iniciar" para descender suavemente sobre el Mar de la Tranquilidad.
+          </div>
+
+          <div id="apVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">TRANQUILITY BASE · ALUNIZAJE EXITOSO</span>
+            <h3 class="font-display font-bold text-xl text-white">"Houston, el Águila ha alunizado"</h3>
+            <p class="text-sm text-slate-200">El programa Apolo compró más de la mitad de los primeros microchips fabricados en el mundo, acelerando el nacimiento de los procesadores y sensores que hoy llevas en tu teléfono.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(4)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 04 · Caja Negra</button>
+        <button type="button" onclick="switchDay(6)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">06 · Internet →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 06 (1969–1989): EL NACIMIENTO DE INTERNET                         -->
+    <!-- ===================================================================== -->
+    <section id="view-day-6" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          El Nacimiento de Internet: <span class="text-lab-cyan text-glow-cyan">la red indestructible</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          Nació para sobrevivir a un ataque nuclear dividiendo cada mensaje en pequeños paquetes autónomos. Su primera palabra en 1969 se colgó al segundo carácter: "LO".
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 space-y-4 text-slate-300 leading-relaxed">
+        <p>Si una red telefónica dependía de una central única, destruir ese edificio dejaba mudo a todo un país. Ingenieros como <strong class="text-white">Paul Baran</strong> y <strong class="text-white">Donald Davies</strong> propusieron trocear cada mensaje en <strong class="text-lab-cyan">paquetes numerados</strong> que pudieran esquivar cualquier cable cortado.</p>
+        <p>El 29 de octubre de 1969, desde UCLA intentaron enviar la palabra <code class="font-mono text-lab-amber">LOGIN</code> a Stanford. La computadora remota se bloqueó tras la "O", convirtiendo a <strong class="text-white">"LO"</strong> en el primer mensaje de la historia de internet.</p>
+      </div>
+
+      <!-- Micro-lab Conmutador de Paquetes -->
+      <div class="space-y-6">
+        <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · CONMUTACIÓN DE PAQUETES</span>
+            <span class="font-mono text-xs text-slate-400">TECLA P</span>
+          </div>
+          <div class="bg-[#06090E] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <button type="button" id="btnPacketP" onclick="triggerPacketLab()" class="keycap-btn w-12 h-12 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/70 text-lab-cyan font-mono font-bold text-lg shrink-0 cursor-pointer">P</button>
+              <div id="packetStreamView" class="flex-1 flex flex-wrap gap-2 justify-center sm:justify-start font-mono text-xs">
+                <span class="text-slate-500">Pulsa P para dividir "RED GLOBAL SIEMPRE VIVA" en 4 paquetes...</span>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800/80 font-mono text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+              <span>DESTINO REENSAMBLADO:</span>
+              <span id="packetReassembled" class="text-lab-emerald font-semibold">Esperando paquetes...</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Acto IV: Minijuego ARPANET (3 Paquetes) -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA · 3 PAQUETES</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Sala de Enrutamiento ARPANET</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Haz clic en los nodos iluminados en <strong class="text-lab-cyan">cian</strong> conectados al paquete actual para llevar 3 paquetes desde <strong class="text-white">UCLA</strong> hasta <strong class="text-lab-emerald">MIT</strong>, evitando los nodos caídos en rojo.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-5">
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">NODO ACTUAL</span>
+              <div id="netNodeVal" class="font-mono text-base sm:text-lg font-bold text-lab-cyan mt-1">UCLA</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">ENTREGADOS</span>
+              <div id="netDeliveredVal" class="font-mono text-base sm:text-lg font-bold text-lab-emerald mt-1">0 / 3</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">ESTABILIDAD</span>
+              <div id="netHealthVal" class="font-mono text-base sm:text-lg font-bold text-lab-amber mt-1">100%</div>
+            </div>
+          </div>
+
+          <div class="w-full h-56 rounded-2xl bg-[#06090E] border border-slate-800 overflow-hidden">
+            <canvas id="arpanetCanvas" class="w-full h-full block cursor-pointer"></canvas>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="netFeed" class="flex-1 bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300">
+              Haz clic en un nodo vecino activo (cian) para avanzar hacia MIT.
+            </div>
+            <button type="button" onclick="resetArpanetGame()" class="px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs text-white font-semibold cursor-pointer">Reiniciar Red</button>
+          </div>
+
+          <div id="netVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">TRANSMISIÓN COMPLETA · 3 / 3 PAQUETES</span>
+            <h3 class="font-display font-bold text-xl text-white">La telaraña que conectó al planeta</h3>
+            <p class="text-sm text-slate-200">Esa misma idea de dividir datos en paquetes que buscan rutas libres es la que permite hoy ver videos en streaming, hacer videollamadas y leer este blog desde cualquier país.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(5)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 05 · Apolo 11</button>
+        <button type="button" onclick="switchDay(7)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">07 · Cuántica →</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DÍA 07 (HOY): LAS COMPUTADORAS CUÁNTICAS                              -->
+    <!-- ===================================================================== -->
+    <section id="view-day-7" class="hidden space-y-16">
+      <div class="space-y-4">
+        <h1 class="font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white leading-[1.08] tracking-tight">
+          Las Computadoras <span class="text-lab-cyan text-glow-cyan">Cuánticas</span>
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-300 leading-relaxed max-w-3xl">
+          Cuando una computadora clásica se enfrenta a un laberinto con billones de caminos, los prueba uno por uno. Una computadora cuántica usa ondas y frío extremo a -273,14 °C para explorarlos en paralelo.
+        </p>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-6 sm:p-8 space-y-4 text-slate-300 leading-relaxed">
+        <p>Un bit clásico solo puede ser <strong class="text-white">0 o 1</strong>, como una moneda apoyada sobre la mesa. Un <strong class="text-lab-cyan">qubit</strong> en superposición es como una moneda girando en el aire: hasta que la detienes (la mides), combina ambas posibilidades.</p>
+        <p>Para que esa danza delicada no se rompa por el calor ambiental (<em>decoherencia</em>), los chips cuánticos se enfrían dentro de arañas doradas a <strong class="text-lab-amber">15 milikelvin</strong>, más frío que el espacio exterior.</p>
+      </div>
+
+      <!-- Micro-lab Bit vs Qubit -->
+      <article class="glass-panel rounded-2xl p-6 sm:p-8 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <span class="font-mono text-xs text-lab-cyan font-semibold">MICRO-LABORATORIO · SUPERPOSICIÓN Y COLAPSO</span>
+          <span class="font-mono text-xs text-slate-400">TECLAS Q / M</span>
+        </div>
+        <div class="bg-[#06090E] border border-slate-800 rounded-xl p-4 space-y-4">
+          <div class="w-full h-32 rounded-lg bg-slate-950 border border-slate-800 overflow-hidden">
+            <canvas id="qubitMiniCanvas" class="w-full h-full block"></canvas>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex gap-2">
+              <button type="button" onclick="setMiniQubitSuper()" class="px-4 py-2.5 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/60 text-lab-cyan font-mono text-xs font-bold cursor-pointer">Q · Superposición</button>
+              <button type="button" onclick="measureMiniQubit()" class="px-4 py-2.5 rounded-xl bg-lab-amber/15 hover:bg-lab-amber/25 border border-lab-amber/60 text-lab-amber font-mono text-xs font-bold cursor-pointer">M · Medir</button>
+            </div>
+            <div id="qubitMiniStats" class="font-mono text-xs text-slate-400">0s: 0 · 1s: 0</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Acto IV: Cámara Criogénica Q-LAB (3 pasos) -->
+      <div class="space-y-6">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-md bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/30">ACTO IV</span>
+          <span class="font-mono text-xs text-lab-amber font-semibold">⚡ SIMULACIÓN RÁPIDA · 3 PASOS</span>
+        </div>
+        <h2 class="font-display font-bold text-3xl text-white">Cámara Criogénica Q-LAB</h2>
+        <p class="text-slate-400 text-sm sm:text-base">Encuentra el estado oculto entre 16 posibilidades en 3 pasos: <strong>1. Superposición (S)</strong> → <strong>2. Amplificar 2 veces (A)</strong> → <strong>3. Medir (M)</strong>. Si sube la temperatura, enfría con <strong class="text-lab-cyan">E / Espacio</strong>.</p>
+
+        <div class="glass-panel-cyan rounded-3xl p-5 sm:p-8 space-y-5">
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">PROB. OBJETIVO</span>
+              <div id="qProbVal" class="font-mono text-xl font-bold text-lab-cyan mt-1">6%</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">CRIOSTATO</span>
+              <div id="qTempVal" class="font-mono text-xl font-bold text-lab-emerald mt-1">15 mK</div>
+            </div>
+            <div class="bg-[#06090E] border border-slate-800 rounded-xl p-3">
+              <span class="block font-mono text-[10px] text-slate-400">PULSOS</span>
+              <div id="qPulseVal" class="font-mono text-xl font-bold text-lab-amber mt-1">0 / 2</div>
+            </div>
+          </div>
+
+          <div class="w-full h-44 rounded-2xl bg-[#06090E] border border-slate-800 overflow-hidden">
+            <canvas id="quantumCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <button type="button" onclick="qStepSuper()" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-mono text-xs font-bold text-white cursor-pointer">1 · Superponer (S)</button>
+            <button type="button" onclick="qStepAmplify()" class="py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/60 font-mono text-xs font-bold text-lab-cyan cursor-pointer">2 · Amplificar (A)</button>
+            <button type="button" onclick="qStepMeasure()" class="py-3 rounded-xl bg-lab-amber/15 hover:bg-lab-amber/25 border border-lab-amber/60 font-mono text-xs font-bold text-lab-amber cursor-pointer">3 · Medir (M)</button>
+            <button type="button" onclick="qStepCool()" class="py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/60 font-mono text-xs font-bold text-sky-300 cursor-pointer">❄ Enfriar (E)</button>
+          </div>
+
+          <div id="qFeed" class="bg-[#06090E] border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300">
+            Paso 1: Pulsa "Superponer (S)" para activar los 16 estados a la vez.
+          </div>
+
+          <div id="qVictoryBox" class="hidden rounded-2xl bg-lab-cyan/10 border border-lab-cyan/50 p-6 space-y-2 glow-cyan">
+            <span class="inline-block px-3 py-1 rounded-md bg-lab-cyan text-[#080B10] font-mono text-xs font-bold">ESTADO CUÁNTICO CAPTURADO · BÚSQUEDA DE GROVER</span>
+            <h3 class="font-display font-bold text-xl text-white">El círculo vuelve a Enigma</h3>
+            <p class="text-sm text-slate-200">Las computadoras cuánticas prometen diseñar nuevos medicamentos y baterías limpias, y al mismo tiempo obligan hoy al mundo entero a crear una nueva generación de códigos secretos poscuánticos, cerrando el viaje que empezó con Alan Turing en el Día 01.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
+        <button type="button" onclick="switchDay(6)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 06 · Internet</button>
+        <button type="button" onclick="switchDay(0)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">Volver a la Portada ↑</button>
+      </div>
+    </section>
+
+    <!-- BLOQUE EDITORIAL DE CIERRE DE ARTÍCULO: FUENTES, REACCIONES Y COMPARTIR -->
+    <section id="articleBlogExtras" class="hidden mt-12 space-y-6">
+      <div class="glass-panel rounded-2xl p-6 space-y-3">
+        <span class="font-mono text-xs text-lab-cyan font-semibold uppercase tracking-wider">Para saber más · Fuentes históricas</span>
+        <ul id="articleSourcesList" class="space-y-2 text-sm text-slate-300 list-disc list-inside"></ul>
+      </div>
+
+      <div class="glass-panel-cyan rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+        <div class="space-y-2">
+          <span class="block font-mono text-[11px] text-slate-400 uppercase">¿Qué te pareció esta crónica?</span>
+          <div class="flex flex-wrap gap-2">
+            <button id="reactBtn-fire" type="button" onclick="reactToArticle('fire')" aria-pressed="false" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-amber font-mono text-xs text-slate-200 transition cursor-pointer">
+              🔥 Fascinante <span id="react-fire" class="text-lab-amber font-bold ml-1">0</span>
+            </button>
+            <button id="reactBtn-mind" type="button" onclick="reactToArticle('mind')" aria-pressed="false" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-cyan font-mono text-xs text-slate-200 transition cursor-pointer">
+              🤯 Increíble <span id="react-mind" class="text-lab-cyan font-bold ml-1">0</span>
+            </button>
+            <button id="reactBtn-idea" type="button" onclick="reactToArticle('idea')" aria-pressed="false" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-lab-emerald font-mono text-xs text-slate-200 transition cursor-pointer">
+              💡 Aprendí algo <span id="react-idea" class="text-lab-emerald font-bold ml-1">0</span>
+            </button>
+          </div>
+          <span id="reactionHint" class="block font-mono text-[11px] text-slate-500">Inicia sesión para reaccionar (1 reacción por persona).</span>
+        </div>
+
+        <div class="space-y-2 w-full md:w-auto">
+          <span class="block font-mono text-[11px] text-slate-400 uppercase">Compartir artículo</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="copyArticleLink()" class="px-3.5 py-2 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold transition cursor-pointer">
+              🔗 Copiar enlace
+            </button>
+            <button type="button" onclick="shareToWhatsApp()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-lab-emerald font-mono text-xs font-semibold transition cursor-pointer">
+              WhatsApp
+            </button>
+            <button type="button" onclick="shareToX()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs font-semibold transition cursor-pointer">
+              X / Twitter
+            </button>
+          </div>
+          <span id="copyLinkFeedback" class="hidden block font-mono text-[11px] text-lab-emerald">✓ Enlace directo copiado al portapapeles</span>
+        </div>
+      </div>
+
+      <!-- Sección de Comentarios conectada a data/blog.db -->
+      <div class="glass-panel rounded-2xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+          <div class="space-y-0.5">
+            <span class="font-mono text-xs text-lab-cyan font-semibold uppercase tracking-wider">Conversación · Comentarios del capítulo</span>
+            <h3 class="font-display font-bold text-xl text-white">Deja tu opinión sobre esta crónica</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <span id="commentsCountBadge" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-300">0 comentarios</span>
+            <span id="dbStorageBadge" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-400">Conectando...</span>
+            <button id="btnToggleModeration" type="button" onclick="toggleModerationMode()" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-400 hover:border-slate-600 cursor-pointer">
+              🛡 Moderar
+            </button>
+          </div>
+        </div>
+
+        <!-- Banner de respuesta en hilo -->
+        <div id="commentReplyBanner" class="hidden rounded-xl bg-lab-cyan/10 border border-lab-cyan/40 px-4 py-2.5 flex items-center justify-between gap-3 font-mono text-xs">
+          <span class="text-slate-200">
+            ↩ Respondiendo a <strong id="commentReplyTarget" class="text-lab-cyan">@autor</strong>
+          </span>
+          <button type="button" onclick="cancelReply()" class="text-slate-400 hover:text-white underline cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+
+        <!-- Aviso para visitantes sin sesión -->
+        <div id="commentAuthGate" class="rounded-2xl bg-[#06090E] border border-lab-cyan/30 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <p class="font-display font-bold text-base text-white">Inicia sesión para comentar</p>
+            <p class="text-xs text-slate-400">Puedes leer todos los comentarios libremente. Para publicar o responder en esta crónica, entra con tu cuenta.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button type="button" onclick="openAuthModal('login')" class="px-4 py-2.5 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold transition cursor-pointer">
+              INICIAR SESIÓN
+            </button>
+            <button type="button" onclick="openAuthModal('register')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-mono text-xs font-semibold transition cursor-pointer">
+              CREAR CUENTA
+            </button>
+          </div>
+        </div>
+
+        <!-- Formulario visible solo con sesión iniciada -->
+        <form id="commentForm" onsubmit="handleCommentSubmit(event)" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+            <div class="flex items-center gap-2 text-slate-300">
+              <span class="w-2 h-2 rounded-full bg-lab-emerald"></span>
+              <span>Comentando como <strong id="commentCurrentUser" class="text-lab-cyan">Usuario</strong></span>
+              <button type="button" onclick="logoutUser()" class="text-[11px] text-slate-500 hover:text-lab-danger underline cursor-pointer">Cerrar sesión</button>
+            </div>
+            <span id="commentCharCount" class="font-mono text-[11px] text-slate-500">0 / 500</span>
+          </div>
+          <textarea id="commentContent" rows="3" required minlength="3" maxlength="500" oninput="updateCommentCharCounter()"
+            placeholder="Escribe un comentario, dato histórico o duda sobre este invento..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-sm text-white font-sans resize-y"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p id="commentFeedback" class="font-mono text-[11px] text-slate-400">Los comentarios se guardan en el hilo de esta crónica.</p>
+            <button id="commentSubmitBtn" type="submit"
+              class="px-4 py-2.5 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold transition cursor-pointer">
+              PUBLICAR COMENTARIO
+            </button>
+          </div>
+        </form>
+
+        <!-- Barra de ordenamiento -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+          <span class="font-mono text-[11px] text-slate-400 uppercase tracking-wider">Hilo de lectores</span>
+          <div class="flex items-center gap-1.5">
+            <button id="sortCommentsRecent" type="button" onclick="setCommentSort('recent')" class="px-2.5 py-1 rounded-md font-mono text-[11px] font-semibold bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/40 cursor-pointer">
+              Más recientes
+            </button>
+            <button id="sortCommentsTop" type="button" onclick="setCommentSort('top')" class="px-2.5 py-1 rounded-md font-mono text-[11px] bg-slate-900 text-slate-400 border border-slate-800 hover:border-slate-600 cursor-pointer">
+              Más votados
+            </button>
+          </div>
+        </div>
+
+        <div id="articleCommentsList" class="space-y-3">
+          <p class="font-mono text-xs text-slate-500">Todavía no hay comentarios en esta crónica. ¡Sé el primero en participar!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="mt-16 pt-8 border-t border-slate-800/80 text-center font-mono text-xs text-slate-500">
+      Crónicas del Ingenio · Blog interactivo de historia y tecnología · <span id="footerDayLabel">Portada · Temporada 01</span>
+    </footer>
+  </main>
+
+  <!-- MODAL DE INICIO DE SESIÓN / REGISTRO -->
+  <div id="authModal" onclick="if (event.target === this) closeAuthModal()" class="hidden fixed inset-0 z-[100] items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="w-full max-w-md glass-panel-cyan rounded-3xl p-6 sm:p-7 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="space-y-1">
+          <span class="font-mono text-[11px] text-lab-cyan font-semibold uppercase tracking-wider">Acceso de lectores</span>
+          <h2 id="authModalTitle" class="font-display font-bold text-2xl text-white">Crónicas del Ingenio</h2>
+          <p id="authModalSubtitle" class="text-xs text-slate-400">Inicia sesión con tu cuenta para participar en la conversación.</p>
+        </div>
+        <button type="button" onclick="closeAuthModal()" class="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white font-mono text-sm cursor-pointer" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="authTabsBar" class="flex gap-2">
+        <button id="authTabLogin" type="button" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg font-mono text-xs font-bold bg-lab-cyan/15 text-lab-cyan border border-lab-cyan/50 cursor-pointer">
+          Iniciar sesión
+        </button>
+        <button id="authTabRegister" type="button" onclick="setAuthMode('register')" class="flex-1 py-2 rounded-lg font-mono text-xs text-slate-400 bg-slate-900 border border-slate-800 hover:text-white cursor-pointer">
+          Crear cuenta
+        </button>
+      </div>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+        <div id="authNameGroup" class="hidden space-y-1">
+          <label for="authName" class="block font-mono text-[11px] text-slate-400">NOMBRE O APODO</label>
+          <input id="authName" type="text" minlength="2" maxlength="40" placeholder="Ej. Ada Lovelace"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-xs text-white font-mono">
+        </div>
+
+        <div class="space-y-1">
+          <label for="authEmail" class="block font-mono text-[11px] text-slate-400">CORREO ELECTRÓNICO</label>
+          <input id="authEmail" type="email" required placeholder="tu@correo.com"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-xs text-white font-mono">
+        </div>
+
+        <div class="space-y-1">
+          <label for="authPassword" class="block font-mono text-[11px] text-slate-400">CONTRASEÑA (MÍN. 6 CARACTERES)</label>
+          <input id="authPassword" type="password" required minlength="6" maxlength="100" placeholder="••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-xs text-white font-mono">
+        </div>
+
+        <p id="authFeedback" class="hidden font-mono text-[11px]"></p>
+
+        <button id="authSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold glow-cyan transition cursor-pointer">
+          INICIAR SESIÓN
+        </button>
+      </form>
+
+      <!-- Paso 2: Verificación de identidad con código de 6 dígitos -->
+      <form id="verifyEmailForm" onsubmit="handleVerifySubmit(event)" class="hidden space-y-4">
+        <div class="rounded-xl bg-[#06090E] border border-lab-cyan/30 p-4 space-y-1.5 font-mono text-xs">
+          <p class="text-slate-300">Código enviado a <strong id="verifyTargetEmail" class="text-lab-cyan">tu@correo.com</strong></p>
+          <p id="verifyDeliveryHint" class="text-[11px] text-slate-400">Revisa tu correo e ingresa los 6 dígitos.</p>
+        </div>
+
+        <div class="space-y-1">
+          <label for="verifyCodeInput" class="block font-mono text-[11px] text-slate-400">CÓDIGO DE VERIFICACIÓN (6 DÍGITOS)</label>
+          <input id="verifyCodeInput" type="text" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" placeholder="000000"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-lab-cyan focus:outline-none text-center font-mono text-2xl font-bold tracking-[0.45em] text-lab-cyan">
+        </div>
+
+        <p id="verifyFeedback" class="hidden font-mono text-[11px]"></p>
+
+        <button id="verifySubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-lab-cyan hover:bg-[#2BFFCA] text-[#080B10] font-mono text-xs font-bold glow-cyan transition cursor-pointer">
+          VERIFICAR Y ENTRAR
+        </button>
+
+        <div class="flex items-center justify-between pt-1 font-mono text-[11px]">
+          <button type="button" onclick="setAuthMode('register')" class="text-slate-400 hover:text-white cursor-pointer">
+            ← Cambiar correo
+          </button>
+          <button id="verifyResendBtn" type="button" onclick="handleResendCode()" class="text-lab-amber hover:underline cursor-pointer">
+            Reenviar código
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Módulos del Blog (sin dependencias de compilación) -->
+  <script src="js/data/articles.js" defer></script>
+  <script src="js/core/audio.js" defer></script>
+  <script src="js/core/api.js" defer></script>
+  <script src="js/core/auth.js" defer></script>
+  <script src="js/core/comments.js" defer></script>
+  <script src="js/core/background.js" defer></script>
+  <script src="js/core/blog.js" defer></script>
+
+  <!-- Laboratorios Interactivos por Capítulo -->
+  <script src="js/labs/day1-enigma.js" defer></script>
+  <script src="js/labs/day2-radar.js" defer></script>
+  <script src="js/labs/day3-reactor.js" defer></script>
+  <script src="js/labs/day4-blackbox.js" defer></script>
+  <script src="js/labs/day5-apollo.js" defer></script>
+  <script src="js/labs/day6-internet.js" defer></script>
+  <script src="js/labs/day7-quantum.js" defer></script>
+
+  <!-- Orquestador Principal -->
+  <script src="js/main.js" defer></script>
+</body>
+</html>
