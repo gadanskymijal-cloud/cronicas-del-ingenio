@@ -272,6 +272,18 @@
       `).join('');
     }
 
+    // Navegación entre capítulos (debajo de "¿Para qué sirve esto hoy en día?")
+    const chapterNavEl = document.getElementById('articleChapterNav');
+    if (chapterNavEl) {
+      const prevBtn = day > 1
+        ? `<button type="button" onclick="switchDay(${day - 1})" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold transition cursor-pointer">← ${App.DAY_META[day - 1].label}</button>`
+        : '<span></span>';
+      const nextBtn = day < App.TOTAL_DAYS
+        ? `<button type="button" onclick="switchDay(${day + 1})" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold transition cursor-pointer">Siguiente Capítulo: ${App.DAY_META[day + 1].label} →</button>`
+        : `<button type="button" onclick="switchDay(0)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold transition cursor-pointer">Volver a la Portada ↑</button>`;
+      chapterNavEl.innerHTML = prevBtn + nextBtn;
+    }
+
     const fb = document.getElementById('copyLinkFeedback');
     if (fb) fb.classList.add('hidden');
 

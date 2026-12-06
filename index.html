@@ -341,10 +341,6 @@
           </div>
         </div>
       </div>
-
-      <div class="flex items-center justify-end pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(2)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold transition cursor-pointer">Siguiente Capítulo: 02 · El Radar →</button>
-      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -449,11 +445,6 @@
           </div>
         </div>
       </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(1)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 01 · Enigma</button>
-        <button type="button" onclick="switchDay(3)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">03 · Reactor →</button>
-      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -551,11 +542,6 @@
           </div>
         </div>
       </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(2)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 02 · Radar</button>
-        <button type="button" onclick="switchDay(4)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">04 · Caja Negra →</button>
-      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -634,11 +620,6 @@
             <p class="text-sm text-slate-200">Las esquinas cuadradas del Comet concentraban la tensión en cada presurización hasta fracturar el fuselaje. Redondearlas y obligar a usar cajas negras convirtió la aviación en el transporte más seguro del planeta.</p>
           </div>
         </div>
-      </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(3)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 03 · Reactor</button>
-        <button type="button" onclick="switchDay(5)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">05 · Apolo 11 →</button>
       </div>
     </section>
 
@@ -744,11 +725,6 @@
           </div>
         </div>
       </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(4)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 04 · Caja Negra</button>
-        <button type="button" onclick="switchDay(6)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">06 · Internet →</button>
-      </div>
     </section>
 
     <!-- ===================================================================== -->
@@ -833,11 +809,6 @@
             <p class="text-sm text-slate-200">Esa misma idea de dividir datos en paquetes que buscan rutas libres es la que permite hoy ver videos en streaming, hacer videollamadas y leer este blog desde cualquier país.</p>
           </div>
         </div>
-      </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(5)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 05 · Apolo 11</button>
-        <button type="button" onclick="switchDay(7)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">07 · Cuántica →</button>
       </div>
     </section>
 
@@ -926,14 +897,9 @@
           </div>
         </div>
       </div>
-
-      <div class="flex items-center justify-between pt-6 border-t border-slate-800/80">
-        <button type="button" onclick="switchDay(6)" class="px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold cursor-pointer">← 06 · Internet</button>
-        <button type="button" onclick="switchDay(0)" class="px-4 py-3 rounded-xl bg-lab-cyan/15 hover:bg-lab-cyan/25 border border-lab-cyan/50 text-lab-cyan font-mono text-xs font-bold cursor-pointer">Volver a la Portada ↑</button>
-      </div>
     </section>
 
-    <!-- BLOQUE EDITORIAL DE CIERRE DE ARTÍCULO: LEGADO MODERNO, FUENTES, REACCIONES, COMENTARIOS -->
+    <!-- BLOQUE EDITORIAL DE CIERRE DE ARTÍCULO: LEGADO MODERNO, NAVEGACIÓN, FUENTES, REACCIONES, COMENTARIOS -->
     <section id="articleBlogExtras" class="hidden mt-12 space-y-6">
       <!-- Qué salió de este invento para tu día a día moderno -->
       <div class="glass-panel-cyan rounded-2xl p-6 sm:p-8 space-y-5">
@@ -944,6 +910,9 @@
         </div>
         <div id="articleTodayGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
       </div>
+
+      <!-- Navegación entre capítulos (justo debajo de "¿Para qué sirve esto hoy en día?") -->
+      <div id="articleChapterNav" class="flex items-center justify-between gap-3 pt-4 border-t border-slate-800/80"></div>
 
       <div class="glass-panel rounded-2xl p-6 space-y-3">
         <span class="font-mono text-xs text-lab-cyan font-semibold uppercase tracking-wider">Para saber más · Fuentes históricas</span>
