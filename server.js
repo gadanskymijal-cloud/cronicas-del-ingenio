@@ -475,7 +475,12 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if (urlObj.pathname.startsWith('/api/')) {
-    handleApi(req, res, urlObj);
+    Promise.resolve(handleApi(req, res, urlObj)).catch((err) => {
+      console.error('[API ERROR]', err);
+      if (!res.headersSent) {
+        sendJson(res, 500, { ok: false, error: 'Error interno del servidor.' });
+      }
+    });
   } else {
     serveStatic(req, res, urlObj.pathname);
   }
